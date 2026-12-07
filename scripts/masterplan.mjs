@@ -639,14 +639,16 @@ async function cmdGoal(args) {
   const cmdGate = gate.length ? gate.map(c => `\`${c}\``).join(', ') : 'los comandos del gate rápido de `masterplan/plan/gate.md`'
   const goal = `Ola ${ola} de Masterplan integrada en la rama principal: las tareas ${deOla.map(t => t.id).join(', ')} quedan en estado "hecha" y su tag mp-<id> existe. Demuéstralo en la conversación con la evidencia del gate en \`masterplan/evidencia/ola-${ola}.gate.txt\` (con la línea "exit 0"), la salida de \`node "\${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" estado\` y con ${cmdGate} saliendo con código 0, mostrados después de la última integración. Restricciones: sigue fases/6-construir.md; no publiques a producción, no cobres, no envíes mensajes a terceros ni borres datos. Si una tarea queda "bloqueada" o algo requiere a la persona, detente y dilo. O detente después de ${turnos} turnos.`
   if (goal.length > GOAL_MAX) fallar(`El goal mide ${goal.length} caracteres (máx. ${GOAL_MAX}).`)
-  const rutaMeta = path.join(MP, 'meta.json')
+  const gitDir = (() => { const g = path.join(RAIZ, '.git'); try { if (fs.statSync(g).isDirectory()) return g; const m = leer(g).match(/^gitdir:\s*(.+)$/m); return m ? path.resolve(RAIZ, m[1].trim()) : null } catch { return null } })()
+  const rutaMeta = gitDir ? path.join(gitDir, 'masterplan-meta.json') : null
+  if ((args.includes('--activar') || args.includes('--desactivar')) && !rutaMeta) fallar('La meta de ola necesita un repositorio git (se guarda en .git/masterplan-meta.json).')
   if (args.includes('--desactivar')) {
-    const m = existe(rutaMeta) ? leerJSON(rutaMeta) : null
+    const m = rutaMeta && existe(rutaMeta) ? leerJSON(rutaMeta) : null
     if (m?.activa) { m.activa = false; m.cerrada = ahora(); m.motivo = 'desactivada a mano'; escribirJSON(rutaMeta, m) }
     return console.log('✓ meta desactivada')
   }
   if (args.includes('--activar')) {
-    escribirJSON(rutaMeta, { activa: true, ola, tareas: deOla.map(t => t.id), turnos: 0, turnos_max: turnos, creada: ahora() })
+    escribirJSON(rutaMeta, { activa: true, ola, tareas: deOla.map(t => t.id), turnos: 0, turnos_max: Math.min(turnos, 50), creada: ahora() })
     console.log(`✓ meta activa: la sesión sigue hasta que la ola ${ola} esté en "hecha" y masterplan/evidencia/ola-${ola}.gate.txt diga "exit 0" (tope ${turnos} turnos).`)
   }
   if (args.includes('--json')) return console.log(JSON.stringify({ ola, tareas: deOla.map(t => t.id), gate, turnos, goal: `/goal ${goal}` }, null, 2))

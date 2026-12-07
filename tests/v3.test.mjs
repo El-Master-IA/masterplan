@@ -26,6 +26,7 @@ const tarea = (id, ola, estado, modulo) => ({
 
 function proyecto(pr = {}, tareas) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mpv3-'))
+  fs.mkdirSync(path.join(dir, '.git'))
   escribir(dir, 'masterplan/proyecto.json', JSON.stringify({
     nombre: 'citas', modo: 'greenfield', fase: 3, creado: '2026-12-07', objetivo: 'Reservar turnos sin WhatsApp.',
     alcance: { version: 'recomendada', flujoPrincipal: ['entra', 'reserva'], noGoals: ['a', 'b', 'c', 'd', 'e'] },
@@ -95,6 +96,10 @@ test('meta: el hook Stop bloquea hasta que la ola cumple y se suelta ante una ta
   const otro = proyecto({ fase: 6 }, [tarea('T01', 1, 'bloqueada')])
   mp(otro, 'goal', '1', '--activar')
   assert.match(meta(otro).systemMessage, /bloqueada/)
+  // Una meta que viene dentro del repo (masterplan/meta.json) no se obedece.
+  const clonado = proyecto({ fase: 6 }, [tarea('T01', 1, 'pendiente')])
+  escribir(clonado, 'masterplan/meta.json', JSON.stringify({ activa: true, ola: 1, turnos_max: 999 }))
+  assert.equal(meta(clonado), null)
   const tope = proyecto({ fase: 6 }, [tarea('T01', 1, 'pendiente')])
   mp(tope, 'goal', '1', '--activar', '--turnos=1')
   assert.equal(meta(tope).decision, 'block')
