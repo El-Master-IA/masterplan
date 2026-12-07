@@ -25,7 +25,12 @@ function rutaDeMeta(r) {
     const st = fs.statSync(g)
     if (st.isDirectory()) return path.join(g, 'masterplan-meta.json')
     const m = fs.readFileSync(g, 'utf8').match(/^gitdir:\s*(.+)$/m)
-    if (m) return path.join(path.resolve(r, m[1].trim()), 'masterplan-meta.json')
+    if (m) {
+      // .git como archivo (worktree): el destino tiene que ser un gitdir real fuera del árbol del proyecto.
+      const d = path.resolve(r, m[1].trim())
+      const dentro = !path.relative(path.resolve(r), d).startsWith('..')
+      if (!dentro && fs.existsSync(path.join(d, 'HEAD'))) return path.join(d, 'masterplan-meta.json')
+    }
   } catch {}
   return null
 }
@@ -35,6 +40,7 @@ const meta = leerJSON(rutaMeta)
 if (!meta || !meta.activa || !Number.isInteger(meta.ola) || meta.ola < 1) process.exit(0)
 const TOPE = 50
 meta.turnos_max = Math.min(Number.isInteger(meta.turnos_max) && meta.turnos_max > 0 ? meta.turnos_max : 30, TOPE)
+if (!Number.isInteger(meta.turnos) || meta.turnos < 0) meta.turnos = 0
 const ID = /^T\d{2,3}$/
 const ESTADOS = new Set(['pendiente', 'en-curso', 'hecha', 'bloqueada'])
 const seguro = t => ID.test(String(t.id)) && ESTADOS.has(t.estado)
@@ -62,7 +68,7 @@ const gate = path.join(mp, 'evidencia', `ola-${meta.ola}.gate.txt`)
 const gateOk = fs.existsSync(gate) && /\bexit(?:\s*code)?\s*[:=]?\s*0\b/i.test(fs.readFileSync(gate, 'utf8'))
 if (!faltan.length && gateOk) soltar('cumplida: todas las tareas en "hecha" y el gate en 0.')
 
-meta.turnos = (meta.turnos || 0) + 1
+meta.turnos += 1
 if (meta.turnos > meta.turnos_max) soltar(`llegó al tope de ${meta.turnos_max} turnos sin cumplirse; revisa el estado con /masterplan:seguir estado.`)
 fs.writeFileSync(rutaMeta, JSON.stringify(meta, null, 2) + '\n')
 
