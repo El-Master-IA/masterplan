@@ -20,8 +20,11 @@ construcciones a ciegas (`docs/medicion-3.1.md`).
   PL-03 pruebas de error frágiles (sin código exacto, cortadas por `set -e` o con la variable
   `status`, de solo lectura en zsh), PL-04 `.gitignore` tardío, PL-05 dependencias de partes NO
   APLICA, PL-06 verificaciones que piden lo que deja el checkpoint, PL-07 verificaciones que solo
-  prueban que un archivo existe, PL-08 archivos ignorados, PL-09 archivos que nadie crea.
-- **`salida <código> -- <comando>`:** verificación de un código de salida exacto sin shell.
+  prueban que un archivo existe, PL-08 archivos ignorados, PL-09 archivos que nadie crea, PL-10
+  falta de `.gitattributes` (los saltos de línea cambian al clonar en Windows).
+- **`salida <código> -- <comando>`:** verificación de un código de salida exacto sin shell, igual en
+  bash, zsh y PowerShell, sin comillas que frenen los controles de permisos de las IA.
+- **`cierre [--json]`:** clona el repositorio a una carpeta temporal y corre ahí el gate rápido.
 - **`versiones revisar [--aplicar] [--incluir-mayores] [--json]`** (`scripts/versiones.mjs`): npm,
   PyPI y crates.io; salto parche, menor o mayor (en 0.x el menor también rompe); deprecados salen 1.
 - **Aviso antes de esperar** (regla 17) y **el plano se sostiene solo** (regla 18).

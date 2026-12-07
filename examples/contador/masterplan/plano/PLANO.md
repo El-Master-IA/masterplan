@@ -85,7 +85,7 @@ NO APLICA: es un programa de terminal sin API, sin interfaz gráfica y sin panta
 ## 10. Requisitos
 
 ##### CON-001
-CUANDO el texto es "hola mundo\nadiós" EL SISTEMA DEBE devolver { palabras: 3, lineas: 2, caracteres: 16 }.
+CUANDO el texto es "hola mundo", un salto de línea LF y "adiós" EL SISTEMA DEBE devolver { palabras: 3, lineas: 2, caracteres: 16 }.
 
 ##### CON-002
 CUANDO el texto está vacío EL SISTEMA DEBE devolver { palabras: 0, lineas: 0, caracteres: 0 }.
@@ -110,8 +110,8 @@ El `.gitignore` va antes de cualquier commit con código; si una tarea lo crea, 
 ### T01 · Base del proyecto
 Ola 1 · módulo conteo · requisitos CON-002
 
-**Hacer.** Crea .gitignore con node_modules/, package.json con "type": "module" y el script "test": "node --test", y un módulo conteo cuyo index.mjs exporta contar(texto) que por ahora devuelve { palabras: 0, lineas: 0, caracteres: 0 }, con una prueba de CON-002.
-Archivos: `.gitignore`, `package.json`, `src/modules/conteo/index.mjs`, `src/modules/conteo/conteo.test.mjs`
+**Hacer.** Crea .gitignore con node_modules/, .gitattributes con la línea "* text=auto eol=lf", package.json con "type": "module" y el script "test": "node --test", y un módulo conteo cuyo index.mjs exporta contar(texto) que por ahora devuelve { palabras: 0, lineas: 0, caracteres: 0 }, con una prueba de CON-002.
+Archivos: `.gitignore`, `.gitattributes`, `package.json`, `src/modules/conteo/index.mjs`, `src/modules/conteo/conteo.test.mjs`
 
 **Hecho cuando.**
 - CUANDO se corre node --test EL SISTEMA DEBE pasar la prueba del texto vacío
@@ -132,14 +132,11 @@ Punto de retorno si la siguiente tarea sale mal: el commit inicial.
 ### T02 · Contar palabras, líneas y caracteres
 Ola 2 · depende de T01 · módulo conteo · requisitos CON-001, CON-002
 
-**Hacer.** Implementa contar(texto): palabras = trozos separados por espacios en blanco (sin vacíos), lineas = cantidad de líneas separadas por 
- (un 
- cuenta como un salto; un  suelto no separa) (0 si el texto está vacío; una línea final sin salto también cuenta), caracteres = texto.length. Agrega la prueba de CON-001.
+**Hacer.** Implementa contar(texto): palabras = trozos separados por espacios en blanco (sin vacíos); lineas = cantidad de líneas, separadas por el carácter de salto de línea LF (un CRLF cuenta como un salto; un CR suelto no separa), 0 si el texto está vacío y una línea final sin salto también cuenta; caracteres = texto.length. Agrega la prueba de CON-001 (el texto es hola mundo, un salto LF y adiós).
 Archivos: `src/modules/conteo/index.mjs`, `src/modules/conteo/conteo.test.mjs`
 
 **Hecho cuando.**
-- CUANDO el texto es "hola mundo
-adiós" EL SISTEMA DEBE devolver 3 palabras, 2 líneas y 16 caracteres
+- CUANDO el texto es "hola mundo", un salto LF y "adiós" EL SISTEMA DEBE devolver 3 palabras, 2 líneas y 16 caracteres
 - CUANDO el texto está vacío EL SISTEMA DEBE devolver las tres cuentas en 0
 
 **Verificar** (cada comando debe salir 0):
@@ -156,8 +153,7 @@ Punto de retorno si la siguiente tarea sale mal: `mp-T01`.
 ### T03 · Programa de terminal
 Ola 3 · depende de T02 · módulo conteo · requisitos CON-003
 
-**Hacer.** Crea bin/contador.mjs: lee el archivo del primer argumento (utf8), imprime JSON.stringify(contar(texto)) y sale 0. Sin argumento: escribe en stderr "contador: falta el archivo" y sale 2. Archivo inexistente (error ENOENT): escribe en stderr "contador: no existe <ruta>" y sale 3. Cualquier otro error de lectura no se maneja (Non-Goal): se deja propagar. Prueba los tres casos en cli.test.mjs con child_process.spawnSync; para el caso exitoso, la prueba crea un archivo temporal (fs.mkdtempSync en os.tmpdir()) con el texto "hola mundo
-adiós" y espera {"palabras":3,"lineas":2,"caracteres":16}.
+**Hacer.** Crea bin/contador.mjs: lee el archivo del primer argumento (utf8), imprime JSON.stringify(contar(texto)) y sale 0. Sin argumento: stderr "contador: falta el archivo" y sale 2. Archivo inexistente (ENOENT): stderr "contador: no existe <ruta>" y sale 3. Otros errores de lectura se dejan propagar (Non-Goal). Prueba los tres casos en cli.test.mjs con child_process.spawnSync; el caso exitoso usa un archivo temporal (fs.mkdtempSync en os.tmpdir()) con el texto hola mundo, un salto LF y adiós, y espera {"palabras":3,"lineas":2,"caracteres":16}.
 Archivos: `bin/contador.mjs`, `src/modules/conteo/cli.test.mjs`
 
 **Hecho cuando.**
@@ -189,5 +185,5 @@ Lint, typecheck y build: NO APLICA (JavaScript sin compilación ni dependencias)
 
 El proyecto está terminado cuando:
 - las 3 tareas tienen su tag `mp-<id>`;
-- el gate de la última ola sale 0 sobre una copia limpia del repositorio (`git clone` a otra carpeta, instalar y correr);
+- el gate de la última ola sale 0 sobre una copia limpia del repositorio: `node masterplan/bin/masterplan.mjs cierre` (clona a una carpeta temporal y corre ahí el gate rápido, sin cambiar de carpeta);
 - el reporte final dice cuántas desviaciones y adivinanzas hubo. Con 0 y 0, el plano se sostuvo solo; si no, cada una es un arreglo del plano, no del código.

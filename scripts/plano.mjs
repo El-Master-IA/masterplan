@@ -117,7 +117,7 @@ export function generarPlano({ mp, pr = {}, tareas = [], gate = null, fecha = ne
     seccion('Cierre', [
       'El proyecto está terminado cuando:',
       `- las ${orden.length} tareas tienen su tag \`mp-<id>\`;`,
-      '- el gate de la última ola sale 0 sobre una copia limpia del repositorio (`git clone` a otra carpeta, instalar y correr);',
+      '- el gate de la última ola sale 0 sobre una copia limpia del repositorio: `node masterplan/bin/masterplan.mjs cierre` (clona a una carpeta temporal y corre ahí el gate rápido, sin cambiar de carpeta);',
       '- el reporte final dice cuántas desviaciones y adivinanzas hubo. Con 0 y 0, el plano se sostuvo solo; si no, cada una es un arreglo del plano, no del código.'
     ].join('\n'))
   ]

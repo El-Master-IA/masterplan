@@ -6,7 +6,7 @@ preguntar y sin el plugin. Es el entregable del camino **arquitecto** (`/masterp
 
 ## 1. Antes de generar
 - Corre `node "${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" validar`. Con un BLOCKER o un MAJOR
-  (incluidos los errores conocidos PL-01 a PL-08) no generes: corrígelos primero.
+  (incluidos los errores conocidos PL-01 a PL-10) no generes: corrígelos primero.
 - Avisa en una línea: "Genero el plano (menos de un minuto) y te digo cómo construirlo."
 
 ## 2. Generar

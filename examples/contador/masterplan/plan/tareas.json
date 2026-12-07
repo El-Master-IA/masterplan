@@ -8,11 +8,12 @@
     "modulo": "conteo",
     "archivos": [
       ".gitignore",
+      ".gitattributes",
       "package.json",
       "src/modules/conteo/index.mjs",
       "src/modules/conteo/conteo.test.mjs"
     ],
-    "hacer": "Crea .gitignore con node_modules/, package.json con \"type\": \"module\" y el script \"test\": \"node --test\", y un módulo conteo cuyo index.mjs exporta contar(texto) que por ahora devuelve { palabras: 0, lineas: 0, caracteres: 0 }, con una prueba de CON-002.",
+    "hacer": "Crea .gitignore con node_modules/, .gitattributes con la línea \"* text=auto eol=lf\", package.json con \"type\": \"module\" y el script \"test\": \"node --test\", y un módulo conteo cuyo index.mjs exporta contar(texto) que por ahora devuelve { palabras: 0, lineas: 0, caracteres: 0 }, con una prueba de CON-002.",
     "specs": [
       "CON-002"
     ],
@@ -40,13 +41,13 @@
       "src/modules/conteo/index.mjs",
       "src/modules/conteo/conteo.test.mjs"
     ],
-    "hacer": "Implementa contar(texto): palabras = trozos separados por espacios en blanco (sin vacíos), lineas = cantidad de líneas separadas por \n (un \r\n cuenta como un salto; un \r suelto no separa) (0 si el texto está vacío; una línea final sin salto también cuenta), caracteres = texto.length. Agrega la prueba de CON-001.",
+    "hacer": "Implementa contar(texto): palabras = trozos separados por espacios en blanco (sin vacíos); lineas = cantidad de líneas, separadas por el carácter de salto de línea LF (un CRLF cuenta como un salto; un CR suelto no separa), 0 si el texto está vacío y una línea final sin salto también cuenta; caracteres = texto.length. Agrega la prueba de CON-001 (el texto es hola mundo, un salto LF y adiós).",
     "specs": [
       "CON-001",
       "CON-002"
     ],
     "criterios": [
-      "CUANDO el texto es \"hola mundo\nadiós\" EL SISTEMA DEBE devolver 3 palabras, 2 líneas y 16 caracteres",
+      "CUANDO el texto es \"hola mundo\", un salto LF y \"adiós\" EL SISTEMA DEBE devolver 3 palabras, 2 líneas y 16 caracteres",
       "CUANDO el texto está vacío EL SISTEMA DEBE devolver las tres cuentas en 0"
     ],
     "verificar": [
@@ -67,7 +68,7 @@
       "bin/contador.mjs",
       "src/modules/conteo/cli.test.mjs"
     ],
-    "hacer": "Crea bin/contador.mjs: lee el archivo del primer argumento (utf8), imprime JSON.stringify(contar(texto)) y sale 0. Sin argumento: escribe en stderr \"contador: falta el archivo\" y sale 2. Archivo inexistente (error ENOENT): escribe en stderr \"contador: no existe <ruta>\" y sale 3. Cualquier otro error de lectura no se maneja (Non-Goal): se deja propagar. Prueba los tres casos en cli.test.mjs con child_process.spawnSync; para el caso exitoso, la prueba crea un archivo temporal (fs.mkdtempSync en os.tmpdir()) con el texto \"hola mundo\nadiós\" y espera {\"palabras\":3,\"lineas\":2,\"caracteres\":16}.",
+    "hacer": "Crea bin/contador.mjs: lee el archivo del primer argumento (utf8), imprime JSON.stringify(contar(texto)) y sale 0. Sin argumento: stderr \"contador: falta el archivo\" y sale 2. Archivo inexistente (ENOENT): stderr \"contador: no existe <ruta>\" y sale 3. Otros errores de lectura se dejan propagar (Non-Goal). Prueba los tres casos en cli.test.mjs con child_process.spawnSync; el caso exitoso usa un archivo temporal (fs.mkdtempSync en os.tmpdir()) con el texto hola mundo, un salto LF y adiós, y espera {\"palabras\":3,\"lineas\":2,\"caracteres\":16}.",
     "specs": [
       "CON-003"
     ],

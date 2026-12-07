@@ -49,10 +49,12 @@ cuenta en los servicios que te recomiende para tu proyecto (te dice cuáles y cu
 - **Prueba a ciegas:** otra sesión, sin contexto y sin el plugin, construye el proyecto de ejemplo
   (`examples/contador`) solo con el plano. Lo que encontró cada ciclo se volvió una regla:
   `docs/medicion-3.1.md`.
-- **Errores conocidos del plano revisados por máquina** (`validar`, PL-01 a PL-09): conteos que no
+- **Errores conocidos del plano revisados por máquina** (`validar`, PL-01 a PL-10): conteos que no
   cuadran, un dato con dos valores, pruebas de error frágiles, `.gitignore` tardío, partes NO APLICA
   de las que algo depende, verificaciones que piden lo que solo deja el checkpoint, archivos
-  ignorados o que nadie crea.
+  ignorados o que nadie crea, saltos de línea sin fijar (PL-10).
+- **`cierre`:** corre el gate en una copia limpia del repositorio, para que lo que solo funciona
+  en tu carpeta salga antes de que lo descubra otra persona.
 - **`salida <código> -- <comando>`:** prueba que un comando falla con el código exacto, igual en
   bash, zsh y PowerShell, sin comillas que frenen los controles de permisos.
 - **Versiones al día:** `/masterplan:seguir versiones` vuelve a consultar npm, PyPI y crates.io y

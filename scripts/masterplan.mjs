@@ -5,6 +5,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { revisarErrores } from './errores.mjs'
@@ -585,6 +586,29 @@ function cmdSalida(args) {
   if (r.error) fallar(`no se pudo correr ${cmd}: ${r.error.message}`)
   if (r.status === n) return console.log(`✓ salió ${n}, como se esperaba`)
   fallar(`salió ${r.status}; se esperaba ${n}`)
+}
+
+// ---------- cierre en copia limpia ----------
+// Clona el repositorio a una carpeta temporal y corre ahí el gate rápido: lo que pasa aquí y falla en
+// la máquina de otra persona (archivos sin commit, saltos de línea, rutas absolutas) sale ahora.
+function cmdCierre(args) {
+  const cmds = comandosGate()
+  if (!cmds.length) fallar('No hay comandos en la sección "Gate rápido" de masterplan/plan/gate.md')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cierre-'))
+  const destino = path.join(tmp, 'copia')
+  const cl = spawnSync('git', ['clone', '-q', RAIZ, destino], { encoding: 'utf8' })
+  if (cl.status !== 0) fallar(`no se pudo clonar: ${(cl.stderr || '').trim()}`)
+  const resultados = []
+  for (const c of cmds) {
+    const r = spawnSync(c, { cwd: destino, shell: true, encoding: 'utf8' })
+    resultados.push({ comando: c, exit: r.status, salida: ((r.stdout || '') + (r.stderr || '')).trim().split(/\r?\n/).slice(-8).join('\n') })
+    if (!args.includes('--json')) console.log(`${r.status === 0 ? '✓' : '✗'} ${c} → exit ${r.status}`)
+  }
+  const ok = resultados.every(r => r.exit === 0)
+  if (!args.includes('--conservar')) fs.rmSync(tmp, { recursive: true, force: true })
+  if (args.includes('--json')) console.log(JSON.stringify({ ok, resultados }, null, 2))
+  else console.log(ok ? '✓ el gate pasa en una copia limpia' : '✗ el gate falla en una copia limpia: algo depende de esta carpeta')
+  process.exitCode = ok ? 0 : 1
 }
 
 // ---------- registro del constructor literal ----------
@@ -1440,6 +1464,7 @@ const AYUDA = `Masterplan · comandos (desde la raíz de tu proyecto)
   fase [n]                       muestra la fase o pasa a la fase n (anota cuánto tomó la anterior)
   reglas [--json]                reglas que valen en todo el plugin: siempre humano, rigor, tramos, preguntas
   plano [--escribir]             plano autosuficiente en masterplan/plano/ (PLANO.md, PROMPTS.md, tareas, copiar.mjs) para construir en cualquier IA
+  cierre [--json] [--conservar]  clona el repo a una carpeta temporal y corre ahí el gate rápido
   salida <código> -- <comando>   sale 0 si el comando termina con ese código (para probar errores sin shell; igual en Windows)
   registro <id> desviacion|adivinanza "…"   anota cuando el constructor se sale del plano o rellena algo que el plano no dice
   registro [--json] | registro resolver <n> "…"   cuenta de desviaciones y adivinanzas; marcar una como llevada al plano
@@ -1472,6 +1497,7 @@ try {
     case 'reglas': cmdReglas(args); break
     case 'registro': cmdRegistro(args); break
     case 'salida': cmdSalida(args); break
+    case 'cierre': cmdCierre(args); break
     case 'versiones': await cmdVersiones(args); break
     case 'plano': await cmdPlano(args); break
     case 'fase': cmdFase(args); break

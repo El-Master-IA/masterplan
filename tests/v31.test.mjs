@@ -23,7 +23,8 @@ const copiaEjemplo = () => {
   return dir
 }
 const tarea = (id, ola, extra = {}) => ({ id, titulo: id, ola, archivos: [`src/${id}.mjs`], verificar: ['node --test'], checkpoint: `git add -A && git commit -m ${id} && git tag mp-${id}`, ...extra })
-const codigos = h => h.map(x => x.texto.slice(0, 5))
+// PL-10 (.gitattributes) se prueba aparte; aquí estorba en cada carpeta temporal.
+const codigos = h => h.map(x => x.texto.slice(0, 5)).filter(c => c !== 'PL-10')
 
 test('el proyecto de ejemplo pasa validar sin hallazgos', () => {
   const r = mp(copiaEjemplo(), 'validar')
@@ -97,7 +98,31 @@ test('salida: verifica un código de salida exacto sin shell', () => {
   assert.match(mal.stderr, /salió 1; se esperaba 3/)
   assert.notEqual(mp(dir, 'salida', '3', 'node').status, 0)
   const h = revisarErrores({ raiz: dir, mp: path.join(dir, 'masterplan'), pr: { fase: 5 }, tareas: [tarea('T01', 1, { archivos: ['.gitignore'], verificar: ['node masterplan/bin/masterplan.mjs salida 3 -- node bin/c.mjs no-existe.txt'] })] })
-  assert.deepEqual(h, [])
+  assert.deepEqual(codigos(h), [])
+})
+
+test('PL-10: sin .gitattributes avisa; con la tarea que lo crea, no', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp31-'))
+  const sin = revisarErrores({ raiz: dir, mp: path.join(dir, 'masterplan'), pr: { fase: 5 }, tareas: [tarea('T01', 1, { archivos: ['.gitignore'] })] })
+  assert.ok(sin.some(x => x.texto.startsWith('PL-10') && x.sev === 'MINOR'))
+  const con = revisarErrores({ raiz: dir, mp: path.join(dir, 'masterplan'), pr: { fase: 5 }, tareas: [tarea('T01', 1, { archivos: ['.gitignore', '.gitattributes'] })] })
+  assert.ok(!con.some(x => x.texto.startsWith('PL-10')))
+})
+
+test('cierre: corre el gate en una copia limpia y detecta lo que no está en git', () => {
+  const dir = copiaEjemplo()
+  const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' })
+  git('init', '-q'); git('config', 'user.email', 't@example.com'); git('config', 'user.name', 't')
+  escribir(dir, 'masterplan/plan/gate.md', '# Gate\n\n## Gate rápido\n- `node revisa.mjs`\n')
+  escribir(dir, 'revisa.mjs', "import fs from 'node:fs'; process.exit(fs.existsSync('dato.txt') ? 0 : 1)\n")
+  fs.writeFileSync(path.join(dir, 'dato.txt'), 'x')
+  git('add', 'masterplan', 'revisa.mjs'); git('commit', '-qm', 'base')
+  const falla = mp(dir, 'cierre')
+  assert.equal(falla.status, 1, 'dato.txt no está en git: en la copia limpia falla')
+  git('add', 'dato.txt'); git('commit', '-qm', 'dato')
+  const pasa = mp(dir, 'cierre')
+  assert.equal(pasa.status, 0, pasa.stdout + pasa.stderr)
+  assert.match(pasa.stdout, /el gate pasa en una copia limpia/)
 })
 
 test('registro: desviaciones y adivinanzas se cuentan, se resuelven y validar avisa las abiertas', () => {

@@ -11,6 +11,7 @@
 // PL-07 Verificación que solo comprueba que un archivo existe.
 // PL-08 Una tarea crea un archivo que .gitignore ignora.
 // PL-09 Un comando o la métrica de éxito usan un archivo que no existe y ninguna tarea crea.
+// PL-10 Sin .gitattributes: los saltos de línea cambian entre Windows y macOS/Linux, y con ellos los conteos.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -116,6 +117,10 @@ export function revisarErrores({ raiz, mp, pr = {}, tareas = [] }) {
       if (re.some(x => x.test(r))) add('MAJOR', dT(t.id), 'PL-08', `${a} está en .gitignore: el checkpoint no lo guardará`)
     }
   }
+  // PL-10 · saltos de línea fijos en el repositorio
+  if (ts.length && (pr.fase ?? 5) >= 5 && !fs.existsSync(path.join(raiz, '.gitattributes')) && !ts.some(t => (t.archivos || []).some(a => path.basename(String(a)) === '.gitattributes')))
+    add('MINOR', 'masterplan/plan/tareas.json', 'PL-10', 'ninguna tarea crea .gitattributes (por ejemplo "* text=auto eol=lf"): al clonar en Windows los saltos de línea cambian y con ellos conteos, hashes y comparaciones de texto')
+
   // PL-09 · archivos que un comando da por existentes
   const creados = new Set(ts.flatMap(t => (t.archivos || []).map(a => String(a).split('\\').join('/'))))
   const revisarArchivo = (cmd, donde) => {

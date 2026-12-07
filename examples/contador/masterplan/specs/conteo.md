@@ -1,7 +1,7 @@
 # Conteo
 
 ### CON-001
-CUANDO el texto es "hola mundo\nadiós" EL SISTEMA DEBE devolver { palabras: 3, lineas: 2, caracteres: 16 }.
+CUANDO el texto es "hola mundo", un salto de línea LF y "adiós" EL SISTEMA DEBE devolver { palabras: 3, lineas: 2, caracteres: 16 }.
 
 ### CON-002
 CUANDO el texto está vacío EL SISTEMA DEBE devolver { palabras: 0, lineas: 0, caracteres: 0 }.
