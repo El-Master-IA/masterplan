@@ -15,7 +15,7 @@ docs/despliegue.md              cómo publicar, cómo volver atrás, quién pued
 
 ### Puertas de CI (orden)
 ```yaml
-# .github/workflows/ci.yml (extracto)
+# .github/workflows/ci.yml (extracto; el workflow completo y sus revisiones de Masterplan los define masterplan:kit-ci)
 - run: npm ci
 - run: npm run typecheck
 - run: npm run lint

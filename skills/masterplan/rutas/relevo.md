@@ -1,7 +1,6 @@
----
-description: Cierra el tramo u ola actual escribiendo el relevo y deja listas las instrucciones para la sesión siguiente
-argument-hint: "[nota para la sesión siguiente]"
----
+# Ruta · /masterplan:seguir relevo
+
+Cierra el tramo u ola actual escribiendo el relevo y deja listas las instrucciones para la sesión siguiente
 
 Carga la skill `masterplan`. Este comando cierra; no empieza trabajo nuevo. El relevo se escribe al
 cerrar un tramo (fases 2, 5, cada ola de la 6 y la 7) o cuando el contexto pasa de la mitad; entre
@@ -35,4 +34,4 @@ Nota de la persona: $ARGUMENTS
      `claude -p "/masterplan:seguir"` en segundo plano). Dile a la persona en una línea que ya la lanzaste.
    - `parar`: dile el motivo en una línea y qué necesitas de ella. Termina con: "Relevo listo en
      `<ruta>`. Cuando lo resuelvas, abre una sesión nueva en esta carpeta y escribe `/masterplan:seguir`
-     (o `/masterplan:auto` si quieres que siga sola)."
+     (o `/masterplan:seguir auto` si quieres que siga sola)."

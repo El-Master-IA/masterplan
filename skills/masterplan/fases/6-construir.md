@@ -45,6 +45,14 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    - Los briefs ya cumplen el contrato de `masterplan:arquitecto-prompts`. Si escribes otra
      instrucción para una sesión o agente, usa sus seis secciones (`masterplan.mjs brief <id>` para
      una tarea suelta).
+   - **Workflow** (cliente con workflows): `/masterplan:ola-workflow` corre preparar → constructores
+     en paralelo → revisor y seguridad en un solo workflow (`workflows/README.md`). La integración
+     sigue siendo tuya (paso 5).
+   - **Meta de la ola:** activa `masterplan.mjs goal <n> --activar` al lanzar la ola. El hook Stop
+     del plugin no deja cerrar la sesión hasta que las tareas estén en `hecha` y el gate en 0, y se
+     suelta solo ante una tarea bloqueada, un pendiente de la persona o el tope de turnos.
+   - **Vigilar sin preguntar:** mientras las sesiones trabajan, `/loop` con la plantilla de
+     `masterplan:arquitecto-prompts` vigila CI o despliegues de preview y se detiene solo.
    - Ofrece a la persona la meta de la ola lista para pegar: `masterplan.mjs goal <n>` devuelve un
      `/goal` que se cumple solo cuando las tareas están en `hecha` y el gate sale con 0 a la vista,
      con su límite de turnos.
@@ -55,7 +63,9 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    a. Trae la rama `mp-<id>` (`git merge --no-ff mp-<id>`); si choca, resuelve y deja el motivo en
       `decisiones.log`.
    b. Con todas las ramas de la ola integradas, corre **una sola vez** el gate rápido de
-      `plan/gate.md` (typecheck, lint y la suite de pruebas). Cada sesión ya dejó la salida de sus
+      `plan/gate.md` (typecheck, lint y la suite de pruebas) y guarda su salida en
+      `masterplan/evidencia/ola-<n>.gate.txt` terminada en la línea `exit <código>` (la meta de la
+      ola la lee de ahí). Corre también `masterplan.mjs modulo revisar` si el proyecto tiene módulos. Cada sesión ya dejó la salida de sus
       `verificar` en `masterplan/evidencia/<id>.txt` (**un solo archivo por tarea**); no los
       repitas uno por uno. Solo si el gate falla, corre los `verificar` de las tareas implicadas
       para ubicar cuál lo rompió y añade esa salida a su evidencia.

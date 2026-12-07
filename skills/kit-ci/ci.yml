@@ -1,0 +1,128 @@
+# Referencia de masterplan:kit-ci. Copia a .github/workflows/ci.yml y ajusta los scripts a tu proyecto.
+# Las versiones de las acciones (@vN) son de referencia: verifica la vigente con masterplan:investigador
+# y fíjalas al agregarlas. Node sale de .nvmrc para que CI y tu máquina usen la misma.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Una corrida nueva en la misma rama cancela la anterior; en main nunca se cancela.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Permisos mínimos. Un job que necesite más los declara en su propio bloque.
+permissions:
+  contents: read
+
+env:
+  # Valores públicos de relleno para que `build` pase la validación de configuración (B3).
+  # No son secretos. Los secretos reales no entran en este workflow.
+  VITE_SUPABASE_URL: http://127.0.0.1:54321
+  VITE_SUPABASE_ANON_KEY: ci-sin-valor-real
+
+jobs:
+  calidad:
+    name: calidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  masterplan:
+    name: masterplan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Deriva entre documentos, plan y código
+        run: node masterplan/bin/masterplan.mjs deriva
+      - name: Límites entre módulos
+        run: node masterplan/bin/masterplan.mjs modulo revisar
+      - name: Instrucciones de las olas
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          fallo=0
+          for brief in masterplan/olas/**/*.brief.md; do
+            node masterplan/bin/masterplan.mjs instruccion revisar "$brief" || fallo=1
+          done
+          exit $fallo
+
+  pruebas:
+    name: pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Base local con migraciones y semilla
+        run: supabase start && supabase db reset
+      - name: Variables de la base local (efímeras, sin valor fuera de esta corrida)
+        run: |
+          # Los nombres de las claves cambian entre versiones del CLI: confírmalos con `supabase status -o env`.
+          eval "$(supabase status -o env)"
+          echo "SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+      - run: npm test
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  e2e:
+    name: e2e
+    needs: [calidad, pruebas, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start && supabase db reset
+      - name: Flujos de e2e/flujos.md contra la app construida
+        run: npm run test:e2e
+      - name: Reporte de Playwright si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-e2e
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

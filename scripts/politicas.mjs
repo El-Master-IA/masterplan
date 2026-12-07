@@ -110,8 +110,8 @@ const esDespacho = (herramienta === 'Agent' || herramienta === 'Task')
 if (fase === 'pre' && esDespacho && input.prompt) {
   const { revisar, resumenRevision } = await import('./contrato.mjs')
   const r = revisar(input.prompt)
-  let contratoEstricto = estricto
-  try { contratoEstricto ||= JSON.parse(fs.readFileSync(path.join(mp, 'proyecto.json'), 'utf8')).contrato === 'estricto' } catch {}
+  let contratoEstricto = estricto || process.env.CLAUDE_PLUGIN_OPTION_CONTRATO === 'estricto'
+  try { const c = JSON.parse(fs.readFileSync(path.join(mp, 'proyecto.json'), 'utf8')).contrato; if (c) contratoEstricto = estricto || c === 'estricto' } catch {}
   const destino = input.subagent_type || 'la sesión nueva'
   const guia = 'Reescríbela con ## Objetivo, ## Contexto, ## Entregable, ## Límites, ## Verificación y ## Si no sabes (masterplan:arquitecto-prompts; para tareas, `masterplan.mjs brief <id>`).'
   if (!r.ok && contratoEstricto) {

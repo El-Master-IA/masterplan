@@ -86,10 +86,17 @@ Escribe en la raíz del proyecto un `CLAUDE.md` corto (≤150 líneas) desde
 "solo lo que pide la tarea", lista de patrones visuales prohibidos y cómo pedir la siguiente tarea.
 Copia `AGENTS.md` igual de corto para otras herramientas.
 
+## 7. Módulos en el plan
+Cada tarea lleva `modulo` (uno de `proyecto.json.modulos`; las de esqueleto y bases van sin módulo
+o en `shared`). La ola del esqueleto crea los módulos con `masterplan.mjs modulo nuevo <nombre>` y
+deja `modulo revisar` en el CI. Al terminar, regenera `masterplan.mjs plan --escribir`: el plan de
+trabajo ya muestra olas, tareas por módulo y tiempo estimado.
+
 ## Puerta
 - [ ] `node "${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" validar` → 0 BLOCKER (revisa tareas, olas, criterios, verify, referencias a specs)
 - [ ] `masterplan:revisor-plano` sobre el plan, **una sola vuelta** (revisa lo que el script no
       puede: criterio de error, pasos que rompen pasos anteriores, aislamiento antes del CRUD).
       Corrige BLOCKER y MAJOR y vuelve a correr `validar`; no se despacha de nuevo.
+- [ ] `masterplan/PLAN.md` regenerado con las olas
 - [ ] `proyecto.json`: `fase: 6`
 - [ ] Fin del tramo **Diseñar y aprobar**: `masterplan.mjs relevo 05-planear`. Corre `masterplan.mjs auto --json --registrar`: con autonomía continua lanza tú la sesión de construcción; si no, propón: "Abre una sesión nueva en esta carpeta y dime: *Sigamos con mi proyecto*, para construir."

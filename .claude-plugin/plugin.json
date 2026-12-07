@@ -1,7 +1,7 @@
 {
   "name": "masterplan",
   "displayName": "Masterplan",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Construye software desde cero con bases sólidas: te entrevista, diseña frontend, backend, datos, APIs y seguridad, construye paso a paso con un agente por tarea, audita (también proyectos ya construidos con otras herramientas), publica y mantiene. Specs vivas, puertas verificadas por máquina y un mod que conecta tus sesiones para que nada se cargue en una sola conversación. En español.",
   "author": {
     "name": "Alexander Cast · El Máster IA",
@@ -24,5 +24,47 @@
     "claude-code-plugin"
   ],
   "hooks": "./hooks/politicas.json",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "voz": {
+      "type": "string",
+      "title": "Cómo te habla Masterplan",
+      "description": "negocio: analogías y lenguaje de negocio. dev: directo y técnico. auto: lo decide por tu primera respuesta.",
+      "options": [
+        "auto",
+        "negocio",
+        "dev"
+      ],
+      "default": "auto"
+    },
+    "rigor": {
+      "type": "string",
+      "title": "Rigor por defecto",
+      "description": "Cuánta revisión lleva cada proyecto nuevo si no se decide otra cosa en la fase 1: bajo (herramientas internas), medio (usuarios externos), alto (cobros o datos sensibles).",
+      "options": [
+        "bajo",
+        "medio",
+        "alto"
+      ],
+      "default": "medio"
+    },
+    "contrato": {
+      "type": "string",
+      "title": "Contrato de instrucciones",
+      "description": "avisar: señala las instrucciones a agentes que no tienen las seis secciones. estricto: las bloquea hasta que cumplan.",
+      "options": [
+        "avisar",
+        "estricto"
+      ],
+      "default": "avisar"
+    },
+    "paralelo_max": {
+      "type": "number",
+      "title": "Tareas en paralelo por ola",
+      "description": "Máximo de sesiones o agentes que una ola lanza a la vez (cada uno gasta cuota).",
+      "default": 5,
+      "min": 1,
+      "max": 16
+    }
+  }
 }

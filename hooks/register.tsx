@@ -6,7 +6,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { MasterplanMensaje, MasterplanResumen, MasterplanSesion } from '../types'
+import type { MasterplanAvance, MasterplanMensaje, MasterplanResumen, MasterplanSesion } from '../types'
 
 const FASES = ['contexto', 'descubrir', 'recortar', 'diseñar', 'puertas', 'planear', 'construir', 'publicar', 'operar']
 const PANEL = 'masterplan-panel'
@@ -18,7 +18,21 @@ const bandaOculta = atom({ plugin: 'masterplan', key: 'bandaOculta' } as const, 
 
 type Sesiones = Record<string, MasterplanSesion[]>
 type Buzon = Record<string, MasterplanMensaje[]>
-type Tarea = { id: string; titulo?: string; estado?: string; depende?: string[]; ola?: number }
+type Tarea = { id: string; titulo?: string; estado?: string; depende?: string[]; ola?: number; modulo?: string }
+type Estados = Record<string, Record<string, string>>
+
+// Texto del siguiente paso cuando todavía no hay tareas en plan/tareas.json (según la fase).
+const PASO_POR_FASE = [
+  'Mapear el contexto: /masterplan:seguir',
+  'Descubrir: define problema y alcance con /masterplan:seguir',
+  'Recortar el alcance: /masterplan:seguir',
+  'Diseñar arquitectura, datos y experiencia: /masterplan:seguir',
+  'Pasar las puertas de revisión: /masterplan:seguir',
+  'Planear: generar plan/tareas.json con /masterplan:seguir',
+  'Construir: /masterplan:seguir ola',
+  'Publicar: /masterplan:seguir',
+  'Operar: /masterplan:seguir estado',
+]
 
 // ---------- lectura del proyecto ----------
 async function proyecto($: any): Promise<{ raiz: string; pr: any } | null> {
@@ -67,14 +81,62 @@ function esParaMi(m: MasterplanMensaje, id: string, fase: number) {
   return m.para === 'todas' || m.para === id || m.para === `fase-${fase}`
 }
 
+function agrupar(ts: Tarea[], clave: (t: Tarea) => string, orden: (a: string, b: string) => number): MasterplanAvance[] {
+  const m = new Map<string, MasterplanAvance>()
+  for (const t of ts) {
+    const k = clave(t)
+    const a = m.get(k) ?? { nombre: k, hechas: 0, total: 0 }
+    a.total++
+    if (t.estado === 'hecha') a.hechas++
+    m.set(k, a)
+  }
+  return [...m.values()].sort((a, b) => orden(a.nombre, b.nombre))
+}
+
+// Primera tarea libre (pendiente, dependencias hechas) de la ola más baja.
+function siguienteTarea(ts: Tarea[]): Tarea | undefined {
+  const hechas = new Set(ts.filter(t => t.estado === 'hecha').map(t => t.id))
+  const libres = ts.filter(t => t.estado === 'pendiente' && (t.depende ?? []).every(d => hechas.has(d)))
+  let mejor: Tarea | undefined
+  for (const t of libres) if (!mejor || (t.ola ?? 1) < (mejor.ola ?? 1)) mejor = t
+  return mejor
+}
+
+// Compara con los estados leídos la vez anterior y avisa cuando una tarea pasa a hecha o bloqueada.
+// La primera lectura de un proyecto solo guarda la línea base (sin avisos).
+async function avisarCambios($: any, raiz: string, ts: Tarea[]) {
+  const todos = ((await $.store.get('estados')) ?? {}) as Estados
+  const previos = todos[raiz]
+  const ahora: Record<string, string> = {}
+  for (const t of ts) ahora[t.id] = String(t.estado ?? 'pendiente')
+  if (previos) {
+    for (const t of ts) {
+      const antes = previos[t.id]
+      const est = ahora[t.id]
+      if (antes === undefined || antes === est) continue
+      const titulo = t.titulo ? ` ${t.titulo}` : ''
+      if (est === 'hecha') $.ui.toast(`Masterplan: ${t.id}${titulo} · hecha`)
+      else if (est === 'bloqueada') $.ui.toast(`Masterplan: ${t.id}${titulo} · bloqueada`, { timeoutMs: 8000 })
+    }
+  }
+  todos[raiz] = ahora
+  await $.store.set('estados', todos)
+}
+
 async function refrescar($: any) {
   const p = await proyecto($)
   if (!p) return update($, resumen, () => null)
   const id: string = await $.session.id()
   const ts = await tareas($, p.raiz)
   const hechas = new Set(ts.filter(t => t.estado === 'hecha').map(t => t.id))
-  const sig = ts.find(t => t.estado === 'pendiente' && (t.depende ?? []).every(d => hechas.has(d)))
+  const sig = siguienteTarea(ts)
   const fase = Number.isInteger(p.pr.fase) ? p.pr.fase : 0
+  const planRuta = (await $.fs.exists(`${p.raiz}/masterplan/PLAN.md`)) ? 'masterplan/PLAN.md' : undefined
+  try {
+    await avisarCambios($, p.raiz, ts)
+  } catch {
+    // los avisos nunca deben romper el refresco del panel
+  }
   const r: MasterplanResumen = {
     proyecto: String(p.pr.nombre ?? 'proyecto'),
     raiz: p.raiz,
@@ -82,7 +144,11 @@ async function refrescar($: any) {
     faseNombre: FASES[fase] ?? '?',
     tareasHechas: hechas.size,
     tareasTotal: ts.length,
-    siguiente: sig ? `${sig.id} ${sig.titulo ?? ''}`.trim() : undefined,
+    siguiente: sig ? `${sig.id} ${sig.titulo ?? ''}`.trim() : ts.length ? undefined : PASO_POR_FASE[fase],
+    modulos: agrupar(ts, t => t.modulo?.trim() || 'general', (a, b) => (a === 'general' ? 1 : b === 'general' ? -1 : a.localeCompare(b))),
+    olas: agrupar(ts, t => String(t.ola ?? 1), (a, b) => Number(a) - Number(b)),
+    bloqueadas: ts.filter(t => t.estado === 'bloqueada').length,
+    planRuta,
     sesiones: await sesionesDe($, p.raiz),
     sinLeer: (await buzonDe($, p.raiz)).filter(m => esParaMi(m, id, fase)).length,
   }
@@ -237,11 +303,31 @@ export const register: Register = on => {
         <Text bold>{r.proyecto}</Text>
         <Text>Fase {r.fase} · {r.faseNombre}</Text>
         {r.tareasTotal > 0 && <Text>Tareas: {r.tareasHechas}/{r.tareasTotal}</Text>}
+        {(r.bloqueadas ?? 0) > 0 && <Text color="red">Bloqueadas: {r.bloqueadas}</Text>}
         {r.siguiente && <Text dimColor>Siguiente: {r.siguiente}</Text>}
+        {r.planRuta && <Text dimColor>Plan de trabajo: {r.planRuta}</Text>}
+        {(r.modulos ?? []).length > 0 && (
+          <Box flexDirection="column">
+            <Text> </Text>
+            <Text bold>Avance por módulo</Text>
+            {(r.modulos ?? []).map(m => (
+              <Text key={`m-${m.nombre}`}>{m.nombre}: {m.hechas}/{m.total}</Text>
+            ))}
+          </Box>
+        )}
+        {(r.olas ?? []).length > 0 && (
+          <Box flexDirection="column">
+            <Text> </Text>
+            <Text bold>Avance por ola</Text>
+            {(r.olas ?? []).map(o => (
+              <Text key={`o-${o.nombre}`}>Ola {o.nombre}: {o.hechas}/{o.total}</Text>
+            ))}
+          </Box>
+        )}
         <Text> </Text>
         <Text bold>Sesiones del proyecto ({r.sesiones.length})</Text>
         {r.sesiones.map(s => (
-          <Text dimColor>{s.id.slice(0, 8)} · fase {s.fase}{s.ola ? ` · ola ${s.ola}` : ''}{s.nombre ? ` · ${s.nombre}` : ''}</Text>
+          <Text key={s.id} dimColor>{s.id.slice(0, 8)} · fase {s.fase}{s.ola ? ` · ola ${s.ola}` : ''}{s.nombre ? ` · ${s.nombre}` : ''}</Text>
         ))}
         <Text> </Text>
         <Text>{r.sinLeer ? `${r.sinLeer} mensaje(s) sin leer: pídele a Claude que revise el buzón.` : 'Buzón al día.'}</Text>
@@ -254,15 +340,19 @@ export const register: Register = on => {
     if (!r || e.props.hasSurvey || (await read($, bandaOculta))) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
     return (
-      <Box>
-        <Text dimColor>
-          Masterplan · fase {r.fase} {r.faseNombre}
-          {r.tareasTotal ? ` · ${r.tareasHechas}/${r.tareasTotal} tareas` : ''}
-          {r.sesiones.length > 1 ? ` · ${r.sesiones.length} sesiones` : ''}
-          {r.sinLeer ? ` · ${r.sinLeer} mensaje(s)` : ''}{' '}
-        </Text>
-        <Button key="panel" label="Panel" onPress={async () => { await $.ui.open({ id: PANEL, title: 'Masterplan' }) }} />
-        <Button key="ocultar" label="Ocultar" onPress={() => update($, bandaOculta, () => true)} />
+      <Box flexDirection="column">
+        <Box>
+          <Text dimColor>
+            Masterplan · fase {r.fase} {r.faseNombre}
+            {r.tareasTotal ? ` · ${r.tareasHechas}/${r.tareasTotal} tareas` : ''}
+            {r.bloqueadas ? ` · ${r.bloqueadas} bloqueada(s)` : ''}
+            {r.sesiones.length > 1 ? ` · ${r.sesiones.length} sesiones` : ''}
+            {r.sinLeer ? ` · ${r.sinLeer} mensaje(s)` : ''}{' '}
+          </Text>
+          <Button key="panel" label="Panel" onPress={async () => { await $.ui.open({ id: PANEL, title: 'Masterplan' }) }} />
+          <Button key="ocultar" label="Ocultar" onPress={() => update($, bandaOculta, () => true)} />
+        </Box>
+        {r.siguiente && <Text dimColor>Siguiente: {r.siguiente}</Text>}
       </Box>
     )
   })

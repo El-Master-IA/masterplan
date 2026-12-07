@@ -1,6 +1,40 @@
 # Cambios
 
-## 3.0.0 · en construcción
+## 3.0.0 · 2026-12-07
+
+Más fácil de usar, plan de trabajo desde el inicio y proyectos por módulos. Diez módulos de mejora (`docs/plan-3.0.md`).
+
+### Módulo 1 · Entrada única
+- **Cuatro comandos**: `empezar [--rapido]`, `seguir [estado | ola | relevo | auto]`, `cambio` y `auditar`. Los comandos `rapido`, `estado`, `ola`, `relevo` y `auto` pasaron a ser opciones; su detalle vive en `skills/masterplan/rutas/`.
+- **Preferencias al instalar** (`userConfig`): voz, rigor por defecto, contrato (avisar o estricto) y tareas en paralelo. Se cambian en `/config`.
+
+### Módulo 2 · Plan de trabajo desde el inicio
+- **`masterplan.mjs plan [--escribir]`** genera `masterplan/PLAN.md`: objetivo, flujo principal, fuera de alcance, módulos con avance, hoja de ruta por tramo con tiempo medido o estimado, olas y siguiente paso. Se entrega al cerrar la fase 2 (o la 1 en modo rápido) y se regenera en cada fase y ola.
+- `validar` exige `PLAN.md` desde la fase 3 en proyectos nuevos; `estado` muestra el avance por módulo.
+
+### Módulo 3 · Proyecto por módulos
+- `proyecto.json.modulos` y el campo `modulo` en cada tarea (validado contra los módulos declarados).
+- **`masterplan.mjs modulo nuevo <nombre>`** crea `src/modules/<nombre>` con su `index` (contrato), `ui/`, `logica/`, `datos/` y su prueba (vitest, jest o node:test según el proyecto).
+- **`masterplan.mjs modulo revisar`** sale 1 si un archivo importa la parte interna de otro módulo (alias `@/modules/…` o rutas relativas); acepta `index` e `index.server`.
+
+### Módulo 4 · Meta de ola
+- **`masterplan.mjs goal <n> --activar`** y el hook Stop `scripts/meta.mjs`: la sesión no se detiene hasta que las tareas de la ola están en `hecha` y `masterplan/evidencia/ola-<n>.gate.txt` dice `exit 0`. Se suelta sola ante una tarea bloqueada, un pendiente de la persona o el tope de turnos. A diferencia de `/goal`, comprueba archivos, no la charla.
+
+### Módulo 5 · Workflows y loops
+- **`/masterplan:ola-workflow`** (`workflows/ola.js`): preparar → constructores en paralelo → revisor de código y auditor de seguridad, con prompts que cumplen el contrato. La integración sigue en manos del conductor.
+- Plantilla de `/loop` para vigilar CI y despliegues en `masterplan:arquitecto-prompts`.
+
+### Módulo 6 · Mod 2.0
+- Panel con avance por módulo y por ola, ruta del plan, tareas bloqueadas; banda con el siguiente paso; aviso cuando una tarea pasa a hecha o bloqueada.
+
+### Módulo 7 · Kits nuevos
+- `masterplan:kit-modulos`, `masterplan:kit-pruebas` y `masterplan:kit-ci` (con `ci.yml` de ejemplo y regla de lint de límites).
+
+### Módulo 8 · Portabilidad
+- **`masterplan.mjs exportar`**: `AGENTS.md` (bloque propio, respeta lo existente), `GEMINI.md`, skills estándar en `.agents/skills/` (kits, agentes como `agente-*`, comandos como `mp-*`) y el CLI en `masterplan/bin/`. Investigación con fuentes en `docs/portabilidad.md` (Codex, Antigravity, Grok Build/Cursor, Gemini CLI, Hermes).
+
+### Módulo 9 · Medición
+- Casos de `claude plugin eval` en `evals/` (arranque rápido y contrato de instrucciones) y `docs/medicion-3.0.md`.
 
 ### Módulo 0 · Contrato de instrucciones
 Toda instrucción que Masterplan escribe sola sale con la misma estructura y se revisa antes de despacharse.

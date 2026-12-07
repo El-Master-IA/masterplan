@@ -1,5 +1,5 @@
 {
-  "description": "Masterplan: políticas de seguridad sobre escrituras y comandos, y contrato de instrucciones al despachar agentes (solo en proyectos con masterplan/proyecto.json)",
+  "description": "Masterplan: políticas de seguridad sobre escrituras y comandos, contrato de instrucciones al despachar agentes y meta de ola al detenerse (solo en proyectos con masterplan/)",
   "hooks": {
     "PreToolUse": [
       {
@@ -30,6 +30,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/politicas.mjs\" post",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/meta.mjs\"",
             "timeout": 10
           }
         ]

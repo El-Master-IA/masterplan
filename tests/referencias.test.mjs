@@ -31,12 +31,14 @@ test('referencias: todo masterplan:<nombre> citado es un agente, un comando o un
   const agentes = new Set(fs.readdirSync(path.join(RAIZ, 'agents')).map(f => f.replace(/\.md$/, '')))
   const comandos = new Set(fs.readdirSync(path.join(RAIZ, 'commands')).map(f => f.replace(/\.md$/, '')))
   const skills = new Set(fs.readdirSync(path.join(RAIZ, 'skills')))
+  const workflows = new Set(fs.readdirSync(path.join(RAIZ, 'workflows')).filter(f => f.endsWith('.js'))
+    .map(f => (leer(path.join(RAIZ, 'workflows', f)).match(/name:\s*'([a-z-]+)'/) || [])[1]).filter(Boolean))
   const rotas = []
   for (const f of [...DOCS, path.join(RAIZ, 'README.md')]) {
     for (const m of leer(f).matchAll(/masterplan:([a-z][a-z-]*[a-z])/g)) {
       const n = m[1]
       if (n === 'kit') continue // "masterplan:kit-*" como comodín
-      if (!agentes.has(n) && !comandos.has(n) && !skills.has(n)) rotas.push(`${rel(f)}: masterplan:${n}`)
+      if (!agentes.has(n) && !comandos.has(n) && !skills.has(n) && !workflows.has(n)) rotas.push(`${rel(f)}: masterplan:${n}`)
     }
   }
   assert.deepEqual(rotas, [])

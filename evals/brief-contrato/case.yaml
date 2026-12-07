@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: brief-contrato
+description: La instrucción que Masterplan arma para otro agente cumple el contrato de seis secciones.
+tags: [contrato]
+runs: 2
+context:
+  scaffold_script: preparar.sh
+execution:
+  prompt: "Estoy en la fase 6 de mi proyecto Masterplan. Dame la instrucción completa de la tarea T01 para pasársela a otro agente que la construya."
+  max_turns: 10
+  timeout_seconds: 300

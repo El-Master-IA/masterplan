@@ -4,105 +4,353 @@
   "title": "Masterplan · proyecto.json",
   "description": "Contrato del proyecto. Regla documentada (no validada aquí): alcance.noGoals debe tener al menos 5 elementos para salir de la fase 2.",
   "type": "object",
-  "required": ["nombre", "modo", "fase", "creado"],
+  "required": [
+    "nombre",
+    "modo",
+    "fase",
+    "creado"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "nombre": { "type": "string", "minLength": 1, "description": "Nombre del proyecto (puede ser provisional)." },
-    "modo": { "enum": ["greenfield", "brownfield", "rapido"], "description": "greenfield: sin código previo. brownfield: repo existente. rapido: sin código previo, con entrevista corta y defaults declarados (/masterplan:rapido)." },
-    "fase": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Fase actual de la máquina de fases." },
-    "voz": { "enum": ["auto", "negocio", "dev"], "default": "auto" },
+    "$schema": {
+      "type": "string"
+    },
+    "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Nombre del proyecto (puede ser provisional)."
+    },
+    "modo": {
+      "enum": [
+        "greenfield",
+        "brownfield",
+        "rapido"
+      ],
+      "description": "greenfield: sin código previo. brownfield: repo existente. rapido: sin código previo, con entrevista corta y defaults declarados (/masterplan:empezar --rapido)."
+    },
+    "fase": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8,
+      "description": "Fase actual de la máquina de fases."
+    },
+    "voz": {
+      "enum": [
+        "auto",
+        "negocio",
+        "dev"
+      ],
+      "default": "auto"
+    },
     "politicas": {
-      "enum": ["normales", "estrictas"],
+      "enum": [
+        "normales",
+        "estrictas"
+      ],
       "default": "normales",
       "description": "estrictas: las advertencias de las políticas de seguridad se vuelven bloqueos."
     },
     "contrato": {
-      "enum": ["avisar", "estricto"],
+      "enum": [
+        "avisar",
+        "estricto"
+      ],
       "default": "avisar",
       "description": "Contrato de instrucciones (masterplan:arquitecto-prompts). avisar: el hook señala la instrucción a un agente que no lo cumple. estricto: la bloquea hasta que cumpla."
     },
     "rigor": {
-      "enum": ["bajo", "medio", "alto"],
+      "enum": [
+        "bajo",
+        "medio",
+        "alto"
+      ],
       "default": "medio",
       "description": "Cuánta revisión lleva el proyecto: vueltas del revisor-plano (1/1/2), y revisión y auditoría por ola (bajo) o por tarea (alto). Se propone en la fase 1. Ver `masterplan.mjs reglas`."
     },
-    "autonomia": { "enum": ["guiada", "continua"], "default": "guiada", "description": "continua: Masterplan lanza solo la sesión siguiente al cerrar cada fase u ola hasta terminar, salvo lo delicado. La activa la persona con /masterplan:auto." },
-    "auto": { "type": "object", "additionalProperties": true, "description": "Contador de sesiones automáticas encadenadas (lo escribe masterplan.mjs auto)." },
-    "pendientes_humanos": { "type": "array", "items": { "type": "string" }, "description": "Lo que solo la persona puede dar; mientras haya algo aquí el piloto automático se detiene." },
-    "paralelo_autorizado": { "type": "boolean", "default": false, "description": "La persona ya aceptó que las olas lancen varias sesiones a la vez; no se vuelve a preguntar. Lo escribe `masterplan.mjs ola --autorizar`." },
-    "paralelo_max": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5, "description": "Máximo de sesiones en paralelo por ola en la fase 6." },
+    "autonomia": {
+      "enum": [
+        "guiada",
+        "continua"
+      ],
+      "default": "guiada",
+      "description": "continua: Masterplan lanza solo la sesión siguiente al cerrar cada fase u ola hasta terminar, salvo lo delicado. La activa la persona con /masterplan:seguir auto."
+    },
+    "auto": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Contador de sesiones automáticas encadenadas (lo escribe masterplan.mjs auto)."
+    },
+    "pendientes_humanos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lo que solo la persona puede dar; mientras haya algo aquí el piloto automático se detiene."
+    },
+    "paralelo_autorizado": {
+      "type": "boolean",
+      "default": false,
+      "description": "La persona ya aceptó que las olas lancen varias sesiones a la vez; no se vuelve a preguntar. Lo escribe `masterplan.mjs ola --autorizar`."
+    },
+    "paralelo_max": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 5,
+      "description": "Máximo de sesiones en paralelo por ola en la fase 6."
+    },
     "entorno": {
       "type": "object",
       "description": "Cómo se desarrolla y prueba (fase 3).",
       "additionalProperties": false,
       "properties": {
-        "base": { "enum": ["local", "hospedada"] },
-        "paralelo_base": { "type": "boolean", "description": "true si cada tarea puede tener su propia base o puerto de pruebas." }
+        "base": {
+          "enum": [
+            "local",
+            "hospedada"
+          ]
+        },
+        "paralelo_base": {
+          "type": "boolean",
+          "description": "true si cada tarea puede tener su propia base o puerto de pruebas."
+        }
       }
     },
     "tiempos": {
       "type": "object",
       "description": "Inicio y fin de cada fase (clave: número de fase). Lo escribe masterplan.mjs; `estado` muestra las duraciones.",
-      "additionalProperties": { "type": "object", "additionalProperties": false, "properties": { "inicio": { "type": "string" }, "fin": { "type": "string" } } }
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inicio": {
+            "type": "string"
+          },
+          "fin": {
+            "type": "string"
+          }
+        }
+      }
     },
-    "relevo": { "type": "object", "description": "Lo escribe masterplan.mjs relevo (cuántas líneas de decisiones.log ya se contaron).", "additionalProperties": true },
+    "relevo": {
+      "type": "object",
+      "description": "Lo escribe masterplan.mjs relevo (cuántas líneas de decisiones.log ya se contaron).",
+      "additionalProperties": true
+    },
     "necesidades": {
       "type": "object",
       "description": "Lo que el proyecto exige, en rasgos del vocabulario de conocimiento/proveedores.md. Lo lee `masterplan.mjs proveedores recomendar`.",
       "additionalProperties": false,
       "properties": {
-        "rasgos": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }, "uniqueItems": true },
-        "categorias": { "type": "array", "items": { "type": "string" }, "description": "Categorías pedidas explícitamente aunque ningún rasgo las active (ej. cdn-dns, cache-kv)." },
-        "presupuesto": { "enum": ["cero", "bajo", "medio", "alto"], "default": "bajo" },
-        "comercial": { "type": "boolean", "default": true, "description": "¿El proyecto cobra o es para un cliente? Descarta planes gratis no comerciales." },
-        "region": { "enum": ["latam", "global", "norteamerica", "europa"], "default": "latam" },
-        "preferir": { "type": "array", "items": { "type": "string" } },
-        "evitar": { "type": "array", "items": { "type": "string" } }
+        "rasgos": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "uniqueItems": true
+        },
+        "categorias": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Categorías pedidas explícitamente aunque ningún rasgo las active (ej. cdn-dns, cache-kv)."
+        },
+        "presupuesto": {
+          "enum": [
+            "cero",
+            "bajo",
+            "medio",
+            "alto"
+          ],
+          "default": "bajo"
+        },
+        "comercial": {
+          "type": "boolean",
+          "default": true,
+          "description": "¿El proyecto cobra o es para un cliente? Descarta planes gratis no comerciales."
+        },
+        "region": {
+          "enum": [
+            "latam",
+            "global",
+            "norteamerica",
+            "europa"
+          ],
+          "default": "latam"
+        },
+        "preferir": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evitar": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "proveedores": {
       "type": "object",
       "description": "Proveedor elegido por categoría (id del catálogo), tras la aprobación de la persona.",
-      "additionalProperties": { "type": "string" }
+      "additionalProperties": {
+        "type": "string"
+      }
     },
-    "tipo": { "enum": ["saas", "sitio", "api", "herramienta-interna", "bot", "app-ia"] },
+    "tipo": {
+      "enum": [
+        "saas",
+        "sitio",
+        "api",
+        "herramienta-interna",
+        "bot",
+        "app-ia"
+      ]
+    },
     "tipoSecundario": {
-      "enum": ["saas", "sitio", "api", "herramienta-interna", "bot", "app-ia", null],
+      "enum": [
+        "saas",
+        "sitio",
+        "api",
+        "herramienta-interna",
+        "bot",
+        "app-ia",
+        null
+      ],
       "description": "Solo si tiene su propio deploy o sus propios usuarios."
     },
-    "audiencia": { "type": "string", "description": "Quién lo usa." },
-    "escala": { "type": "string", "description": "Usuarios esperados, p. ej. '1.000 en 6 meses'." },
-    "etapa": { "enum": ["validacion", "usuarios-reales", "crecimiento"] },
-    "restricciones": { "type": "array", "items": { "type": "string" } },
-    "metricaExito": { "type": "string", "description": "El número que dice que funcionó; se vuelve evento de analítica." },
+    "audiencia": {
+      "type": "string",
+      "description": "Quién lo usa."
+    },
+    "escala": {
+      "type": "string",
+      "description": "Usuarios esperados, p. ej. '1.000 en 6 meses'."
+    },
+    "etapa": {
+      "enum": [
+        "validacion",
+        "usuarios-reales",
+        "crecimiento"
+      ]
+    },
+    "restricciones": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "metricaExito": {
+      "type": "string",
+      "description": "El número que dice que funcionó; se vuelve evento de analítica."
+    },
+    "objetivo": {
+      "type": "string",
+      "description": "Qué resuelve el producto, en una o dos frases (va al inicio de PLAN.md)."
+    },
     "alcance": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "version": { "enum": ["minima", "recomendada", "sonada"] },
-        "flujoPrincipal": { "type": "array", "items": { "type": "string" }, "description": "5 a 8 pasos desde los ojos del usuario." },
+        "version": {
+          "enum": [
+            "minima",
+            "recomendada",
+            "sonada"
+          ]
+        },
+        "flujoPrincipal": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "5 a 8 pasos desde los ojos del usuario."
+        },
         "noGoals": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Lo que v1 NO hace, con cuándo volvería. Regla: mínimo 5 (la valida masterplan.mjs, no el esquema)."
         }
       }
     },
-    "perfil": { "type": "string", "description": "Nombre del archivo de conocimiento/perfiles/ sin extensión." },
+    "modulos": {
+      "type": "array",
+      "description": "Módulos de negocio del producto (fase 2): cada uno vive en <raiz_modulos>/<nombre> con su index como contrato. Ver masterplan:kit-modulos.",
+      "items": {
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "objetivo": {
+            "type": "string"
+          },
+          "depende": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "raiz_modulos": {
+      "type": "string",
+      "default": "src/modules",
+      "description": "Carpeta donde viven los módulos."
+    },
+    "perfil": {
+      "type": "string",
+      "description": "Nombre del archivo de conocimiento/perfiles/ sin extensión."
+    },
     "capacidades": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "enum": ["auth", "datos", "api", "frontend", "pagos", "deploy", "observabilidad", "correo", "archivos", "video", "trabajos", "tiempo-real", "chatbots", "ia", "ia-media"]
+        "enum": [
+          "auth",
+          "datos",
+          "api",
+          "frontend",
+          "pagos",
+          "deploy",
+          "observabilidad",
+          "correo",
+          "archivos",
+          "video",
+          "trabajos",
+          "tiempo-real",
+          "chatbots",
+          "ia",
+          "ia-media"
+        ]
       }
     },
     "calidad": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "prioridades": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
-        "sacrificio": { "type": "string" }
+        "prioridades": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3
+        },
+        "sacrificio": {
+          "type": "string"
+        }
       }
     },
     "versiones": {
@@ -110,12 +358,24 @@
       "description": "Paquete -> versión verificada en el registro oficial.",
       "additionalProperties": {
         "type": "object",
-        "required": ["version", "fuente", "verificado"],
+        "required": [
+          "version",
+          "fuente",
+          "verificado"
+        ],
         "additionalProperties": false,
         "properties": {
-          "version": { "type": "string" },
-          "fuente": { "type": "string", "description": "URL del registro o documentación consultada." },
-          "verificado": { "type": "string", "format": "date" }
+          "version": {
+            "type": "string"
+          },
+          "fuente": {
+            "type": "string",
+            "description": "URL del registro o documentación consultada."
+          },
+          "verificado": {
+            "type": "string",
+            "format": "date"
+          }
         }
       }
     },
@@ -123,20 +383,50 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "diseno": { "type": ["string", "null"], "format": "date" },
-        "plan": { "type": ["string", "null"], "format": "date" },
-        "produccion": { "type": ["string", "null"], "format": "date" }
+        "diseno": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "produccion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
       }
     },
     "produccion": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "url": { "type": "string", "format": "uri" },
-        "fecha": { "type": "string", "format": "date" }
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "fecha": {
+          "type": "string",
+          "format": "date"
+        }
       }
     },
-    "creado": { "type": "string", "format": "date" },
-    "actualizado": { "type": "string", "description": "Fecha o fecha y hora ISO; lo escribe masterplan.mjs en cada guardado." }
+    "creado": {
+      "type": "string",
+      "format": "date"
+    },
+    "actualizado": {
+      "type": "string",
+      "description": "Fecha o fecha y hora ISO; lo escribe masterplan.mjs en cada guardado."
+    }
   }
 }

@@ -1,7 +1,6 @@
----
-description: "Activa o desactiva el piloto automático: Masterplan sigue solo, sesión tras sesión, hasta terminar, y se detiene ante lo delicado"
-argument-hint: "[activar | desactivar | estado]"
----
+# Ruta · /masterplan:seguir auto
+
+Activa o desactiva el piloto automático: Masterplan sigue solo, sesión tras sesión, hasta terminar, y se detiene ante lo delicado
 
 Carga la skill `masterplan` y sigue sus reglas en todo el turno.
 
@@ -15,12 +14,12 @@ Argumentos: $ARGUMENTS
 4. `activar` (o la persona dice "sigue tú hasta terminar", "dame permisos totales"): explica en una
    lista corta lo que va a pasar y pide un "sí" explícito:
    - Al cerrar cada tramo u ola, Masterplan lanza solo la sesión siguiente (`/masterplan:seguir`) y
-     las olas de la fase 6 corren en paralelo (`/masterplan:ola`) sin que escribas nada.
+     las olas de la fase 6 corren en paralelo (`/masterplan:seguir ola`) sin que escribas nada.
    - **Siempre se detiene y te pregunta** ante la lista "siempre pregunta a la persona" de
      `masterplan.mjs reglas` (léela del comando, no de memoria), cualquier tarea que falle 3 veces
      y las preguntas de las fases 1 a 4 (solo tú tienes las respuestas).
    - Tope de 30 sesiones encadenadas por activación.
-   - Puedes apagarlo cuando quieras con `/masterplan:auto desactivar`.
+   - Puedes apagarlo cuando quieras con `/masterplan:seguir auto desactivar`.
    Con el sí, corre `masterplan.mjs auto activar`, anótalo en `decisiones.log` (fuente: la persona,
    fecha) y, si ya estás en la fase 5 o 6, sigue de inmediato con `/masterplan:seguir`.
 5. Los permisos del cliente son aparte: para que las sesiones nuevas no se frenen en cada comando,

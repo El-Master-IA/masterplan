@@ -1,7 +1,6 @@
----
-description: Modo rápido de Masterplan, solo 3 preguntas y defaults declarados; las puertas de la fase 4 siguen siendo obligatorias
-argument-hint: "[tu idea en una frase]"
----
+# Ruta · /masterplan:empezar --rapido
+
+Modo rápido de Masterplan, solo 3 preguntas y defaults declarados; las puertas de la fase 4 siguen siendo obligatorias
 
 Carga la skill `masterplan` y sigue sus reglas en todo el turno, en modo rápido.
 
@@ -16,7 +15,9 @@ Idea de la persona: $ARGUMENTS
    (herramienta interna o prototipo de pocos usuarios → `bajo`; con usuarios externos → `medio`;
    con cobros o datos sensibles → `alto`). Es la ruta recomendada para herramientas internas. Cada default va a
    `decisiones.log` con fuente `default-rapido`. La persona puede corregir cualquiera en una línea.
-4. Sigue a la fase 3 y luego a la 4. La fase 4 completa es obligatoria: cero preguntas abiertas,
+4. Declara los módulos de negocio en `proyecto.json.modulos` y entrega el plan de trabajo en esta
+   misma sesión: `masterplan.mjs plan --escribir` (ver fase 2, sección 4).
+5. Sigue a la fase 3 y luego a la 4. La fase 4 completa es obligatoria: cero preguntas abiertas,
    pre-mortem y checklists (`masterplan:critico`), validador y `masterplan:revisor-plano` (vueltas
    según el `rigor`: `masterplan.mjs reglas`), y un "sí" explícito.
    Rápido acorta la entrevista, nunca las puertas.

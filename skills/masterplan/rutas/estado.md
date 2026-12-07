@@ -1,7 +1,6 @@
----
-description: Muestra dónde va el proyecto, fase, tareas, puertas y sesiones activas
-argument-hint: ""
----
+# Ruta · /masterplan:seguir estado
+
+Muestra dónde va el proyecto, fase, tareas, puertas y sesiones activas
 
 Carga la skill `masterplan`. Este comando solo informa; no cambia archivos ni avanza de fase.
 
