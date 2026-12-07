@@ -42,6 +42,12 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    - Sin ninguna de las dos: subagentes `masterplan:constructor` en segundo plano con
      `isolation: worktree`, uno por tarea, en el mismo mensaje.
    - Último recurso: imprime los briefs y dile a la persona cómo abrir un chat nuevo por cada uno.
+   - Los briefs ya cumplen el contrato de `masterplan:arquitecto-prompts`. Si escribes otra
+     instrucción para una sesión o agente, usa sus seis secciones (`masterplan.mjs brief <id>` para
+     una tarea suelta).
+   - Ofrece a la persona la meta de la ola lista para pegar: `masterplan.mjs goal <n>` devuelve un
+     `/goal` que se cumple solo cuando las tareas están en `hecha` y el gate sale con 0 a la vista,
+     con su límite de turnos.
    - Con 1 sola tarea libre, impleméntala tú con un `masterplan:constructor` normal.
 4. **No hagas polling.** Cada sesión avisa al terminar (nota de sesión o buzón del mod). Mientras
    esperas, prepara la siguiente ola (`ola <n+1>` en seco) o responde a la persona.

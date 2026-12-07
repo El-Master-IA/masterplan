@@ -350,32 +350,109 @@ function briefTarea(t, pr, ola) {
   const worktree = path.join(path.dirname(RAIZ), `${nombre}-${rama}`)
   const specs = (t.specs || []).map(textoSpec).join('\n\n') || '(la tarea no cita specs)'
   const kit = extractoKit(t.kit)
+  const lista = xs => (xs || []).map(x => `- ${x}`).join('\n')
   const md = `# Brief · ${t.id} · ${t.titulo}
 
-Eres el constructor de UNA tarea de Masterplan, en tu propia sesión. Trabaja solo aquí.
+Eres el constructor de una sola tarea de Masterplan, en tu propia sesión. Esta instrucción sigue el contrato de masterplan:arquitecto-prompts: todo lo que necesitas está aquí.
 
+## Objetivo
+${t.hacer || t.titulo}
+
+Queda terminada cuando se cumple cada criterio:
+${lista(t.criterios) || '- (la tarea no trae criterios: repórtalo como duda)'}
+
+## Contexto
 - Proyecto (principal): ${RAIZ}
 - Tu worktree: ${worktree}   (rama ${rama})
 - Perfil: ${pr.perfil || '(ver proyecto.json)'} · rigor: ${pr.rigor || 'medio'} · ola ${ola}
 - Kit: ${t.kit || '(ninguno)'}${t.kit ? (kit ? ' (lo que aplica ya está abajo; no abras el kit)' : ' (lee su construccion.md)') : ''}
 - Antes de empezar: si tu sesión ya arrancó en un worktree propio, úsalo y pásate a la rama ${rama} (\`git switch -c ${rama}\`). Solo si estás en el directorio principal, crea uno: \`git worktree add "${worktree}" -b ${rama}\`. De su \`CLAUDE.md\` lee solo comandos y convenciones.
 
-## Tarea
+Tarea completa:
 \`\`\`json
 ${JSON.stringify(t, null, 2)}
 \`\`\`
 
-## Specs citadas
+Specs citadas:
+
 ${specs}
 ${kit ? `\n## Del kit ${t.kit}\n${kit}\n` : ''}
-## Cierre
-1. Test primero cuando se pueda; implementa solo lo que pide \`hacer\`, solo en \`archivos\`.
-2. Corre cada comando de \`verificar\`. Guarda la salida real en \`masterplan/evidencia/${t.id}.txt\` (un solo archivo).
-3. Haz commit solo en la rama ${rama}: \`${t.id}: <qué>\`. No toques la rama principal ni pongas el tag; lo hace el conductor al integrar.
-4. Si necesitas un archivo fuera de \`archivos\`, detente y repórtalo. Tres intentos fallidos → reporta "bloqueada" con el motivo.
-5. Tu último mensaje: criterios cumplidos, salida de verificación (exit), rama y commit, dudas. Avisa al conductor por el buzón (\`mcp__masterplan__enviar\` o \`masterplan.mjs buzon enviar\`).
+## Entregable
+- El código y su prueba, solo en estos archivos:
+${lista(t.archivos) || '- (la tarea no lista archivos: repórtalo como duda)'}
+- La salida real de la verificación en \`masterplan/evidencia/${t.id}.txt\` (un solo archivo).
+- Un commit solo en la rama ${rama}: \`${t.id}: <qué>\`. La rama principal y el tag los toca el conductor al integrar.
+- Tu último mensaje: criterios cumplidos, salida de verificación con su código de salida, rama y commit, dudas. Avisa al conductor por el buzón (\`mcp__masterplan__enviar\` o \`masterplan.mjs buzon enviar\`).
+
+## Límites
+- Test primero cuando se pueda; implementa solo lo que pide \`hacer\`, sin mejoras de paso.
+- Escribe solo en los archivos listados. Si necesitas otro, detente y repórtalo.
+- Usa las versiones de \`proyecto.json.versiones\`; un paquete que no esté se reporta, no se instala.
+- Secretos, producción, cobros y mensajes a terceros quedan para la persona.
+
+## Verificación
+Corre en orden y todos deben salir con 0:
+${(t.verificar || []).map(c => `- \`${c}\``).join('\n') || '- (la tarea no trae comandos: repórtalo como duda)'}
+
+## Si no sabes
+Si un criterio es ambiguo, una spec contradice a otra o falta un archivo, no lo adivines: escríbelo como duda en tu último mensaje. Tras tres intentos fallidos, reporta la tarea como "bloqueada" con el motivo (\`masterplan.mjs tarea ${t.id} bloqueada "<motivo>"\`).
 `
   return { id: t.id, titulo: t.titulo, rama, worktree, md }
+}
+
+// ---------- contrato de instrucciones: brief suelto, /goal de ola y revisión ----------
+// contrato.mjs se carga solo aquí: el CLI se copia suelto a masterplan/bin/ de cada proyecto (fase 5).
+const contrato = () => import('./contrato.mjs')
+
+async function cmdBrief([id, ...args]) {
+  if (!id) fallar('Uso: brief <id-tarea> [--json]')
+  const pr = proyecto()
+  const t = tareas().find(x => x.id === id)
+  if (!t) fallar(`No existe la tarea ${id} en masterplan/plan/tareas.json`)
+  const b = briefTarea(t, pr, t.ola)
+  const r = (await contrato()).revisar(b.md)
+  if (args.includes('--json')) return console.log(JSON.stringify({ ...b, revision: r }, null, 2))
+  console.log(b.md)
+}
+
+const CMD_GATE = /^(npm|pnpm|yarn|bun|npx|bunx|node|deno|tsc|vitest|jest|pytest|uv|python3?|make|cargo|go|supabase|playwright|eslint|biome|ruff|mypy|pyright)\b/
+function comandosGate() {
+  const g = path.join(MP, 'plan', 'gate.md')
+  if (!existe(g)) return []
+  const txt = leer(g)
+  const rapido = seccionMd(g, 'Gate rápido') || seccionMd(g, 'Gate rapido')
+  const fuente = rapido || txt
+  const cmds = [...fuente.matchAll(/`([^`\n]+)`/g)].map(m => m[1].trim()).filter(c => CMD_GATE.test(c))
+  return [...new Set(cmds)].slice(0, 8)
+}
+
+async function cmdGoal(args) {
+  const { GOAL_MAX } = await contrato()
+  proyecto()
+  const ts = tareas()
+  if (!ts.length) fallar('No hay plan de tareas (masterplan/plan/tareas.json).')
+  const num = args.find(a => /^\d+$/.test(a))
+  const pendientes = ts.filter(t => t.estado !== 'hecha')
+  const ola = num ? Number(num) : (pendientes.length ? Math.min(...pendientes.map(t => t.ola)) : Math.max(...ts.map(t => t.ola)))
+  const deOla = ts.filter(t => t.ola === ola)
+  if (!deOla.length) fallar(`No hay tareas en la ola ${ola}.`)
+  const turnos = Number((args.find(a => a.startsWith('--turnos=')) || '').split('=')[1]) || Math.max(20, deOla.length * 8)
+  const gate = comandosGate()
+  const cmdGate = gate.length ? gate.map(c => `\`${c}\``).join(', ') : 'los comandos del gate rápido de `masterplan/plan/gate.md`'
+  const goal = `Ola ${ola} de Masterplan integrada en la rama principal: las tareas ${deOla.map(t => t.id).join(', ')} quedan en estado "hecha" y su tag mp-<id> existe. Demuéstralo en la conversación con la salida de \`node "\${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" estado\` y con ${cmdGate} saliendo con código 0, mostrados después de la última integración. Restricciones: sigue fases/6-construir.md; no publiques a producción, no cobres, no envíes mensajes a terceros ni borres datos. Si una tarea queda "bloqueada" o algo requiere a la persona, detente y dilo. O detente después de ${turnos} turnos.`
+  if (goal.length > GOAL_MAX) fallar(`El goal mide ${goal.length} caracteres (máx. ${GOAL_MAX}).`)
+  if (args.includes('--json')) return console.log(JSON.stringify({ ola, tareas: deOla.map(t => t.id), gate, turnos, goal: `/goal ${goal}` }, null, 2))
+  console.log(`/goal ${goal}`)
+}
+
+async function cmdInstruccion([sub, archivo, ...args]) {
+  if (sub !== 'revisar') fallar('Uso: instruccion revisar <archivo|-> [--json]')
+  const { revisar, resumenRevision } = await contrato()
+  const texto = !archivo || archivo === '-' ? fs.readFileSync(0, 'utf8') : leer(archivo)
+  const r = revisar(texto)
+  if ([archivo, ...args].includes('--json')) console.log(JSON.stringify(r, null, 2))
+  else console.log(r.ok && !r.avisos.length ? '✓ La instrucción cumple el contrato.' : (r.ok ? '✓ Cumple el contrato, con avisos:\n' : '✗ No cumple el contrato:\n') + resumenRevision(r))
+  process.exit(r.ok ? 0 : 1)
 }
 
 // Misma tabla que fases/6-construir.md › Rigor.
@@ -1023,6 +1100,9 @@ const AYUDA = `Masterplan · comandos (desde la raíz de tu proyecto)
   tarea <id> <estado> [motivo]   pendiente | en-curso | hecha | bloqueada  (en-curso acepta --sesion=<id>)
   auto [--json] [--registrar]   ¿seguir solo en una sesión nueva? (CONTINUAR/PARAR con el motivo); auto activar|desactivar|pendiente "…"|resuelto
   ola [n] [--escribir] [--json]  tareas libres de la ola para lanzar en paralelo, una sesión por tarea, con sus briefs
+  brief <id> [--json]            instrucción de una tarea con el contrato (objetivo, contexto, entregable, límites, verificación, si no sabes)
+  goal [n] [--turnos=N] [--json] condición /goal de la ola n, comprobable con salidas y con límite de turnos
+  instruccion revisar <archivo|-> [--json]   revisa que una instrucción cumpla el contrato (sale 1 si no)
   pgtap-resumen <archivo|->      lista los asertos que fallan en una salida TAP/pgTAP
   auditoria fusionar|comparar    une hallazgos y calcula las tres notas / compara las 2 últimas
   fase [n]                       muestra la fase o pasa a la fase n (anota cuánto tomó la anterior)
@@ -1046,6 +1126,9 @@ try {
     case 'cambio': cmdCambio(args); break
     case 'relevo': cmdRelevo(args); break
     case 'ola': cmdOla(args); break
+    case 'brief': await cmdBrief(args); break
+    case 'goal': await cmdGoal(args); break
+    case 'instruccion': await cmdInstruccion(args); break
     case 'reglas': cmdReglas(args); break
     case 'fase': cmdFase(args); break
     case 'auto': cmdAuto(args); break

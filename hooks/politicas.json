@@ -1,11 +1,25 @@
 {
-  "description": "Masterplan: políticas de seguridad sobre escrituras y comandos (solo en proyectos con masterplan/proyecto.json)",
+  "description": "Masterplan: políticas de seguridad sobre escrituras y comandos, y contrato de instrucciones al despachar agentes (solo en proyectos con masterplan/proyecto.json)",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit|Bash",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/politicas.mjs\" pre", "timeout": 10 }
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/politicas.mjs\" pre",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|mcp__ccd_session__start_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/politicas.mjs\" pre",
+            "timeout": 10
+          }
         ]
       }
     ],
@@ -13,7 +27,11 @@
       {
         "matcher": "Write|Edit|MultiEdit|Bash",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/politicas.mjs\" post", "timeout": 10 }
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/politicas.mjs\" post",
+            "timeout": 10
+          }
         ]
       }
     ]

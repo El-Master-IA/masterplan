@@ -26,3 +26,4 @@ Argumentos: $ARGUMENTS
    la ola una vez, despacha los revisores del `rigor` en un solo mensaje, pon el tag de cada tarea
    y márcala `hecha` (pasos 5–7 de la fase 6).
 6. Cierra con una línea por tarea y, si quedan olas libres, propón `/masterplan:ola` otra vez.
+   Junto con la ola, ofrece su meta lista para pegar: la salida de `masterplan.mjs goal <n>`.

@@ -102,6 +102,30 @@ if (herramienta === 'Bash') {
     regla('MP-DAT-05', 'avisar', 'db push aplica migraciones a la base remota.', 'Hazlo solo desde la fase 7, después de la preview, y con confirmación de la persona.')
 }
 
+// Contrato de instrucciones: lo que se despacha a un agente o sesión de Masterplan lleva sus seis partes.
+// Por defecto avisa; con proyecto.json { "contrato": "estricto" } (o estricto general) bloquea.
+const esDespacho = (herramienta === 'Agent' || herramienta === 'Task')
+  ? /^masterplan:/.test(String(input.subagent_type || ''))
+  : /start_session$/.test(herramienta) && /masterplan/i.test(String(input.prompt || ''))
+if (fase === 'pre' && esDespacho && input.prompt) {
+  const { revisar, resumenRevision } = await import('./contrato.mjs')
+  const r = revisar(input.prompt)
+  let contratoEstricto = estricto
+  try { contratoEstricto ||= JSON.parse(fs.readFileSync(path.join(mp, 'proyecto.json'), 'utf8')).contrato === 'estricto' } catch {}
+  const destino = input.subagent_type || 'la sesión nueva'
+  const guia = 'Reescríbela con ## Objetivo, ## Contexto, ## Entregable, ## Límites, ## Verificación y ## Si no sabes (masterplan:arquitecto-prompts; para tareas, `masterplan.mjs brief <id>`).'
+  if (!r.ok && contratoEstricto) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny',
+      permissionDecisionReason: `[MP-INS-01] La instrucción para ${destino} no cumple el contrato de Masterplan.\n${resumenRevision(r)}\n${guia}` } }))
+    process.exit(0)
+  }
+  if (!r.ok || r.avisos.length) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse',
+      additionalContext: `[MP-INS-01] Contrato de instrucciones de Masterplan, revisión de la instrucción para ${destino}:\n${resumenRevision(r)}${r.ok ? '' : `\n${guia}`}` } }))
+  }
+  process.exit(0)
+}
+
 // Excepciones registradas
 const texto = contenidoNuevo() + ' ' + String(input.command || '')
 const permitidos = new Map([...texto.matchAll(/masterplan-permitir:\s*(MP-[A-Z]+-\d{2})\s*--\s*([^\n*]+)/g)].map(m => [m[1], m[2].trim()]))

@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.0.0 · en construcción
+
+### Módulo 0 · Contrato de instrucciones
+Toda instrucción que Masterplan escribe sola sale con la misma estructura y se revisa antes de despacharse.
+
+- **Skill `masterplan:arquitecto-prompts`**: seis secciones fijas (Objetivo, Contexto, Entregable, Límites, Verificación, Si no sabes), reglas de redacción, tabla de qué pieza usar (skill, subagente, hook, `/goal`, `/loop`, workflow, mod) y plantillas para revisores, sesiones, workflows, `/goal` y `/loop`.
+- **Briefs con el contrato.** `ola --escribir` y el nuevo `masterplan.mjs brief <id>` producen instrucciones con las seis secciones.
+- **`masterplan.mjs goal [n]`**: la meta de una ola lista para pegar como `/goal`, demostrable con salidas visibles (`estado` y el gate rápido de `plan/gate.md`), con restricciones y límite de turnos.
+- **`masterplan.mjs instruccion revisar <archivo|->`**: revisa cualquier instrucción (secciones, palabras vagas, mayúsculas enfáticas, verificación sin comando, largo). Sale 1 si no cumple.
+- **Revisión en el hook (`MP-INS-01`)**: cada despacho a un agente `masterplan:*` o sesión nueva de Masterplan se revisa antes de salir. Por defecto avisa; con `proyecto.json.contrato: "estricto"` bloquea.
+
 ## 2.0.0 · 2026-11-11
 
 Calidad de lo construido: mejores bases desde la primera ola, cambios pequeños sin ceremonia y tiempos medidos.

@@ -64,6 +64,11 @@ producción. Hablas en el idioma de la persona (español por defecto, tuteo).
     producción, cobros, mensajes a terceros, borrar datos, cuentas, llaves y secretos, gasto nuevo,
     push forzado, tareas bloqueadas y preguntas de las fases 1 a 4. Las reglas están en
     `masterplan.mjs auto`; nunca las decidas de memoria.
+16. **Toda instrucción que escribes sigue el contrato.** Cada despacho a un agente, sesión nueva,
+    paso de workflow, `/goal` o `/loop` lleva `## Objetivo`, `## Contexto`, `## Entregable`,
+    `## Límites`, `## Verificación` y `## Si no sabes` (skill `masterplan:arquitecto-prompts`). Para
+    tareas usa `masterplan.mjs brief <id>`; para la meta de una ola, `masterplan.mjs goal <n>`. El
+    hook de políticas revisa cada despacho a un agente `masterplan:*` antes de que salga.
 
 ## Dos caminos: Constructor y Auditor
 
@@ -137,6 +142,8 @@ directorio de trabajo de la persona, bajo `masterplan/` (ver `plantillas/estruct
 
 Delega para cuidar tu contexto y para tener revisión independiente. Pásales siempre rutas
 absolutas y lo que ya está decidido (fragmento de `proyecto.json`); no les pidas re-preguntar.
+Cada despacho se escribe con el contrato de `masterplan:arquitecto-prompts` (plantillas para
+revisores, auditores, sesiones y workflows en su `plantillas.md`).
 
 | Agente | Para qué | Fase |
 |---|---|---|

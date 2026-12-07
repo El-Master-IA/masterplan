@@ -31,6 +31,7 @@ verificables, no el código. Un ítem en NO es pregunta abierta o Non-Goal.
 ## Puerta D · Validadores
 1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" validar` → 0 BLOCKER.
 2. Despacha `masterplan:revisor-plano` (no lee las preferencias de la persona, para no ablandarse).
+   Cada despacho de esta fase usa la plantilla de revisión de `masterplan:arquitecto-prompts`.
    Devuelve PASS/FAIL con hallazgos por severidad. Corrige lo que marque. Vueltas máximas según
    `proyecto.json.rigor`: `bajo` 1, `medio` 1, `alto` 2 (`masterplan.mjs reglas`). Con una sola
    vuelta no se vuelve a despachar: corriges los BLOCKER y MAJOR, corres `validar` y anotas cada

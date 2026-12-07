@@ -17,6 +17,11 @@
       "default": "normales",
       "description": "estrictas: las advertencias de las políticas de seguridad se vuelven bloqueos."
     },
+    "contrato": {
+      "enum": ["avisar", "estricto"],
+      "default": "avisar",
+      "description": "Contrato de instrucciones (masterplan:arquitecto-prompts). avisar: el hook señala la instrucción a un agente que no lo cumple. estricto: la bloquea hasta que cumpla."
+    },
     "rigor": {
       "enum": ["bajo", "medio", "alto"],
       "default": "medio",
