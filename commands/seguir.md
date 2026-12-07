@@ -1,6 +1,6 @@
 ---
 description: "Retoma el proyecto y hace lo que toca: ejecuta la fase actual, o con una opción muestra el estado, lanza la ola, cierra con relevo o activa el piloto automático"
-argument-hint: "[estado | ola [n] | relevo [nota] | auto activar|desactivar | nota para esta sesión]"
+argument-hint: "[estado | ola [n] | relevo [nota] | auto activar|desactivar | plano | versiones [--aplicar] | nota para esta sesión]"
 ---
 
 Carga la skill `masterplan` y sigue sus reglas en todo el turno.
@@ -17,6 +17,8 @@ de los argumentos; no hagas nada más de este comando:
 | `ola [n] [--max N]` | Lanza la ola en paralelo, una sesión o un workflow por tarea | `${CLAUDE_PLUGIN_ROOT}/skills/masterplan/rutas/ola.md` |
 | `relevo [nota]` | Cierra el tramo u ola y deja la sesión siguiente lista | `${CLAUDE_PLUGIN_ROOT}/skills/masterplan/rutas/relevo.md` |
 | `auto activar\|desactivar\|estado` | Piloto automático, sesión tras sesión | `${CLAUDE_PLUGIN_ROOT}/skills/masterplan/rutas/auto.md` |
+| `plano` | Entrega o regenera el plano autosuficiente para construir en cualquier IA | `${CLAUDE_PLUGIN_ROOT}/skills/masterplan/rutas/plano.md` |
+| `versiones [--aplicar]` | Vuelve a consultar las versiones del plano y dice qué cambió y qué rompe | `${CLAUDE_PLUGIN_ROOT}/skills/masterplan/rutas/versiones.md` |
 
 ## Sin opción: seguir con la fase actual
 1. Si no existe `masterplan/proyecto.json`, dilo en una línea y propone `/masterplan:empezar`.

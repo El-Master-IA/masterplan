@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { revisarErrores } from './errores.mjs'
 
 const RAIZ = process.cwd()
 const MP = path.join(RAIZ, 'masterplan')
@@ -19,6 +20,8 @@ const PLANTILLAS = path.join(PLUGIN, 'skills', 'masterplan', 'plantillas')
 
 const FASES = ['contexto', 'descubrir', 'recortar', 'disenar', 'puertas', 'planear', 'construir', 'publicar', 'operar']
 const ESTADOS_TAREA = ['pendiente', 'en-curso', 'hecha', 'bloqueada']
+// Archivos del CLI que viajan juntos (exportar y plano los copian a masterplan/bin/).
+export const ARCHIVOS_CLI = ['masterplan.mjs', 'contrato.mjs', 'errores.mjs', 'versiones.mjs', 'plano.mjs']
 const RIGOR = ['bajo', 'medio', 'alto']
 const FASES_PRODUCTO = ['nucleo', 'ampliacion']
 const HACER_MAX = 600
@@ -112,6 +115,11 @@ function cmdEstado() {
   const sig = siguientes(ts)
   if (sig.length) console.log(`Siguiente: ${sig.map(t => `${t.id} (${t.titulo})`).join(', ')}`)
   if (existe(path.join(MP, 'PLAN.md'))) console.log('Plan de trabajo: masterplan/PLAN.md')
+  const reg = registro()
+  if (reg.length) {
+    const n = t => reg.filter(r => r.tipo === t).length
+    console.log(`Construcción literal: ${n('desviacion')} desviaciones · ${n('adivinanza')} adivinanzas · ${reg.filter(r => !r.resuelta).length} sin llevar al plano`)
+  }
   if (relevos.length) console.log(`Último relevo: ${rel(relevos.at(-1))}`)
   if (buzon.length) console.log(`Buzón: ${buzon.length} mensaje(s) sin leer → node masterplan.mjs buzon leer`)
   const tiempos = Object.entries(pr.tiempos || {}).filter(([, v]) => v.inicio).sort(([a], [b]) => a - b)
@@ -376,6 +384,12 @@ function cmdValidar(args) {
     }
   }
 
+  // Errores conocidos del plano (PL-01…PL-08): lo que hace tropezar a un constructor sin contexto.
+  if (pr.fase >= 3) for (const x of revisarErrores({ raiz: RAIZ, mp: MP, pr, tareas: existe(rutaTareas()) ? tareas() : [] })) add(x.sev, x.donde, x.texto)
+  // Adivinanzas del constructor que todavía no se llevaron al plano
+  for (const r of registro().filter(r => !r.resuelta && r.tipo === 'adivinanza'))
+    add('MINOR', 'masterplan/plan/registro.json', `adivinanza de ${r.tarea} sin llevar al plano: ${r.texto.slice(0, 80)}`)
+
   // Variables de entorno documentadas
   if (pr.fase >= 6) for (const v of variablesSinDocumentar()) add('MAJOR', '.env.example', `variable usada pero no documentada: ${v}`)
 
@@ -502,6 +516,108 @@ function cmdTarea([id, estado, ...resto0]) {
   t.actualizado = ahora()
   escribirJSON(rutaTareas(), ts)
   console.log(`✓ ${id} → ${estado}`)
+}
+// ---------- versiones ----------
+async function cmdVersiones([sub, ...args]) {
+  if (sub !== 'revisar') fallar('Uso: versiones revisar [--aplicar] [--incluir-mayores] [--json]')
+  const { revisarVersiones, aplicarEnDocumentos } = await import('./versiones.mjs')
+  const pr = proyecto()
+  if (!Object.keys(pr.versiones || {}).length) fallar('proyecto.json no tiene "versiones": se llenan en la fase 3 con masterplan:investigador')
+  const filas = await revisarVersiones(pr.versiones)
+  const aplicar = args.includes('--aplicar'), mayores = args.includes('--incluir-mayores')
+  const aplicables = filas.filter(f => f.estado === 'ok' && f.actual && ['parche', 'menor'].concat(mayores ? ['mayor'] : []).includes(f.salto))
+  let tocados = []
+  if (aplicar && aplicables.length) {
+    for (const f of aplicables) pr.versiones[f.nombre] = { version: f.actual, fuente: f.fuente, verificado: hoy() }
+    guardarProyecto(pr)
+    tocados = aplicarEnDocumentos(MP, aplicables).map(rel)
+  }
+  if (filas.some(f => f.deprecado)) process.exitCode = 1
+  if (args.includes('--json')) return console.log(JSON.stringify({ filas, aplicadas: aplicar ? aplicables.map(f => f.nombre) : [], tocados }, null, 2))
+  const marca = { igual: '=', parche: 'parche', menor: 'menor', mayor: 'MAYOR (rompe)', desconocido: '?' }
+  for (const f of filas) {
+    if (f.estado !== 'ok') { console.log(`?  ${f.nombre.padEnd(28)} ${f.plano}  sin verificar (${f.nota})`); continue }
+    console.log(`${f.salto === 'mayor' ? '!' : f.salto === 'igual' ? '✓' : '↑'}  ${f.nombre.padEnd(28)} ${String(f.plano).padEnd(10)} → ${String(f.actual).padEnd(10)} ${marca[f.salto]}${f.deprecado ? `  DEPRECADO: ${f.deprecado}` : ''}`)
+  }
+  const n = k => filas.filter(f => f.salto === k).length
+  console.log(`\n${n('igual')} al día · ${n('parche') + n('menor')} sin romper · ${n('mayor')} mayores · ${filas.filter(f => f.estado !== 'ok').length} sin verificar`)
+  if (n('mayor')) console.log('Las mayores rompen: revisa sus notas de versión y qué tareas del plano tocan ese paquete antes de usar --incluir-mayores.')
+  if (aplicar) console.log(aplicables.length ? `✓ aplicadas ${aplicables.length} en proyecto.json${tocados.length ? ` y en ${tocados.join(', ')}` : ''}` : 'Nada que aplicar.')
+  else if (aplicables.length) console.log('Para escribirlas en el plano: versiones revisar --aplicar')
+}
+
+// ---------- plano autosuficiente ----------
+async function cmdPlano(args) {
+  const { generarPlano, COPIAR } = await import('./plano.mjs')
+  const pr = proyecto()
+  const gate = existe(path.join(MP, 'plan', 'gate.md')) ? leer(path.join(MP, 'plan', 'gate.md')) : null
+  const r = generarPlano({ mp: MP, pr, tareas: existe(rutaTareas()) ? tareas() : [], gate, fecha: hoy() })
+  if (r.faltan) fallar(`El plano no se entrega con huecos. Falta: ${r.faltan.join(', ')}`)
+  if (!args.includes('--escribir')) {
+    console.log(r.plano)
+    return console.log('\n(vista previa: con --escribir se guarda el paquete en masterplan/plano/)')
+  }
+  const dir = path.join(MP, 'plano')
+  escribir(path.join(dir, 'PLANO.md'), r.plano)
+  escribir(path.join(dir, 'PROMPTS.md'), r.prompts)
+  escribir(path.join(dir, 'tareas.json'), r.tareas)
+  escribir(path.join(dir, 'copiar.mjs'), COPIAR)
+  const proy = path.join(dir, 'proyecto')
+  escribir(path.join(proy, 'AGENTS.md'), r.agents)
+  escribir(path.join(proy, 'CLAUDE.md'), '@AGENTS.md\n')
+  escribir(path.join(proy, 'GEMINI.md'), '@AGENTS.md\n')
+  const bin = path.join(proy, 'masterplan', 'bin')
+  for (const f of ARCHIVOS_CLI) fs.copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), f), path.join((fs.mkdirSync(bin, { recursive: true }), bin), f))
+  const lineas = r.plano.split('\n').length
+  console.log(`✓ plano en masterplan/plano/ · PLANO.md (${lineas} líneas) · PROMPTS.md · tareas.json · proyecto/ · copiar.mjs`)
+  console.log('Siguiente: abre una sesión nueva en esta carpeta (en cualquier IA) y pega el prompt 1 de PROMPTS.md.')
+}
+
+// ---------- salida esperada ----------
+// Verifica que un comando termina con un código exacto, sin shell: igual en bash, zsh y PowerShell,
+// y sin comillas ni operadores que los controles de permisos de las IA no saben revisar.
+function cmdSalida(args) {
+  const i = args.indexOf('--')
+  const n = Number(args[0])
+  if (!Number.isInteger(n) || i !== 1 || i === args.length - 1) fallar('Uso: salida <código> -- <comando> [argumentos]')
+  const [cmd, ...resto] = args.slice(i + 1)
+  const r = spawnSync(cmd === 'node' ? process.execPath : cmd, resto, { stdio: 'inherit', shell: false })
+  if (r.error) fallar(`no se pudo correr ${cmd}: ${r.error.message}`)
+  if (r.status === n) return console.log(`✓ salió ${n}, como se esperaba`)
+  fallar(`salió ${r.status}; se esperaba ${n}`)
+}
+
+// ---------- registro del constructor literal ----------
+// Cada vez que el constructor se sale del plano (desviación) o rellena algo que el plano no dice
+// (adivinanza), queda aquí. Esos números miden el plano, no el código: cada uno se arregla en el plano.
+const TIPOS_REGISTRO = ['desviacion', 'adivinanza']
+const rutaRegistro = () => path.join(MP, 'plan', 'registro.json')
+function registro() { const r = existe(rutaRegistro()) ? leerJSON(rutaRegistro()) : []; return Array.isArray(r) ? r : [] }
+function cmdRegistro([a, b, ...resto]) {
+  const reg = registro()
+  if (a === 'resolver') {
+    const n = Number(b)
+    if (!Number.isInteger(n) || !reg[n - 1]) fallar('Uso: registro resolver <n> "cómo se corrigió el plano"')
+    reg[n - 1].resuelta = resto.join(' ') || 'corregido en el plano'
+    escribirJSON(rutaRegistro(), reg)
+    return console.log(`✓ registro ${n} resuelto`)
+  }
+  if (a && a !== 'resumen' && !a.startsWith('--')) {
+    if (!/^T\d{2,3}$/.test(a)) fallar('Uso: registro <id> desviacion|adivinanza "qué pasó"')
+    if (!TIPOS_REGISTRO.includes(b)) fallar(`Tipo inválido. Usa: ${TIPOS_REGISTRO.join(' | ')}`)
+    const texto = resto.join(' ').trim()
+    if (!texto) fallar('Falta el texto: qué decía el plano y qué hiciste')
+    reg.push({ tarea: a, tipo: b, texto, fecha: ahora(), resuelta: false })
+    escribirJSON(rutaRegistro(), reg)
+    return console.log(`✓ ${b} de ${a} anotada (#${reg.length}). Llévala al plano: masterplan.mjs cambio nuevo "…" o corrige el documento`)
+  }
+  const n = t => reg.filter(r => r.tipo === t).length
+  const res = { desviaciones: n('desviacion'), adivinanzas: n('adivinanza'), abiertas: reg.filter(r => !r.resuelta).length, porTarea: {} }
+  for (const r of reg) (res.porTarea[r.tarea] ??= { desviaciones: 0, adivinanzas: 0 })[r.tipo === 'desviacion' ? 'desviaciones' : 'adivinanzas']++
+  if ([a, b].includes('--json')) return console.log(JSON.stringify({ ...res, registro: reg }, null, 2))
+  if (!reg.length) return console.log('✓ 0 desviaciones · 0 adivinanzas: el plano se sostuvo solo')
+  console.log(`${res.desviaciones} desviaciones · ${res.adivinanzas} adivinanzas · ${res.abiertas} sin llevar al plano`)
+  reg.forEach((r, i) => console.log(`#${i + 1} ${r.tarea} ${r.tipo.padEnd(10)} ${r.resuelta ? '✓' : '·'} ${r.texto}`))
 }
 function cmdSiguiente() {
   const sig = siguientes(tareas())
@@ -1323,6 +1439,11 @@ const AYUDA = `Masterplan · comandos (desde la raíz de tu proyecto)
   auditoria fusionar|comparar    une hallazgos y calcula las tres notas / compara las 2 últimas
   fase [n]                       muestra la fase o pasa a la fase n (anota cuánto tomó la anterior)
   reglas [--json]                reglas que valen en todo el plugin: siempre humano, rigor, tramos, preguntas
+  plano [--escribir]             plano autosuficiente en masterplan/plano/ (PLANO.md, PROMPTS.md, tareas, copiar.mjs) para construir en cualquier IA
+  salida <código> -- <comando>   sale 0 si el comando termina con ese código (para probar errores sin shell; igual en Windows)
+  registro <id> desviacion|adivinanza "…"   anota cuando el constructor se sale del plano o rellena algo que el plano no dice
+  registro [--json] | registro resolver <n> "…"   cuenta de desviaciones y adivinanzas; marcar una como llevada al plano
+  versiones revisar [--aplicar] [--incluir-mayores] [--json]   vuelve a consultar npm/PyPI/crates y dice qué cambió y qué rompe
   deriva                         specs sin prueba, tablas sin RLS, variables sin documentar
   cambio nuevo "<qué>" [--tamano=pequeno|mediano|grande]   abre un cambio (delta) sobre las specs vivas
   cambio archivar <carpeta>      aplica el delta a specs/ y lo archiva
@@ -1349,6 +1470,10 @@ try {
     case 'goal': await cmdGoal(args); break
     case 'instruccion': await cmdInstruccion(args); break
     case 'reglas': cmdReglas(args); break
+    case 'registro': cmdRegistro(args); break
+    case 'salida': cmdSalida(args); break
+    case 'versiones': await cmdVersiones(args); break
+    case 'plano': await cmdPlano(args); break
     case 'fase': cmdFase(args); break
     case 'auto': cmdAuto(args); break
     case 'pgtap-resumen': cmdPgtap(args); break

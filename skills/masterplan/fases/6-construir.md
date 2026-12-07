@@ -76,6 +76,11 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    e. Con todo en 0 y sin bloqueos: corre el `checkpoint` de cada tarea y
       `masterplan.mjs tarea <id> hecha`. Una línea a la persona por tarea: "T05 lista: aislamiento
       probado (2/2 tests)."
+   f. **Desviaciones y adivinanzas.** Cada constructor las reporta (modo literal). Anota cada una:
+      `masterplan.mjs registro <id> desviacion|adivinanza "qué pasó"`. Antes de lanzar la ola
+      siguiente, llévalas al plano: corrige la spec, la tarea o el documento que faltaba (o abre
+      `cambio nuevo`), regenera `plano --escribir` y marca `registro resolver <n> "dónde"`. Un hueco
+      corregido solo en el código vuelve a aparecer en la próxima tarea.
 6. **Si falla:** la sesión corrige (máx. 2 intentos). Al tercer fallo, la tarea queda `bloqueada`
    con la razón (`tarea <id> bloqueada <motivo>`), su rama no se integra y **las demás siguen**.
    Si una tarea posterior depende de la bloqueada, espera; las que no dependen no se detienen.

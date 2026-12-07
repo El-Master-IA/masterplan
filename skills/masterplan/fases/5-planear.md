@@ -98,5 +98,8 @@ trabajo ya muestra olas, tareas por módulo y tiempo estimado.
       puede: criterio de error, pasos que rompen pasos anteriores, aislamiento antes del CRUD).
       Corrige BLOCKER y MAJOR y vuelve a correr `validar`; no se despacha de nuevo.
 - [ ] `masterplan/PLAN.md` regenerado con las olas
+- [ ] Plano autosuficiente: `masterplan.mjs plano --escribir` (lo usan la sesión que construye y
+      cualquier otra IA). En el camino **arquitecto** (`proyecto.json.camino: "arquitecto"`) este es
+      el entregable: sigue `rutas/plano.md` y no pases a la fase 6.
 - [ ] `proyecto.json`: `fase: 6`
 - [ ] Fin del tramo **Diseñar y aprobar**: `masterplan.mjs relevo 05-planear`. Corre `masterplan.mjs auto --json --registrar`: con autonomía continua lanza tú la sesión de construcción; si no, propón: "Abre una sesión nueva en esta carpeta y dime: *Sigamos con mi proyecto*, para construir."

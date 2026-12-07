@@ -1,13 +1,13 @@
 {
   "name": "masterplan",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "Plugin de Claude Code: de la idea a un SaaS en producción con bases sólidas.",
   "type": "module",
   "license": "MIT",
   "author": "Alexander Cast · El Máster IA",
   "scripts": {
-    "test": "node --test tests/scripts.test.mjs tests/olas.test.mjs tests/referencias.test.mjs tests/contrato.test.mjs tests/v3.test.mjs",
+    "test": "node --test tests/scripts.test.mjs tests/olas.test.mjs tests/referencias.test.mjs tests/contrato.test.mjs tests/v3.test.mjs tests/v31.test.mjs",
     "validar": "claude plugin validate .claude-plugin/plugin.json"
   },
   "engines": { "node": ">=20" }

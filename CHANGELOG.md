@@ -1,5 +1,33 @@
 # Cambios
 
+## 3.1.0 · 2026-12-07
+
+El plano se sostiene solo: Masterplan también funciona como arquitecto puro y lo comprueba con
+construcciones a ciegas (`docs/medicion-3.1.md`).
+
+- **Camino arquitecto** (`/masterplan:empezar --solo-plano`, `/masterplan:seguir plano`) y
+  **`masterplan.mjs plano [--escribir]`**: `masterplan/plano/` con `PLANO.md` (todo el diseño y el
+  orden de construcción; cada tarea con Hacer, Hecho cuando, Verificar, Checkpoint y punto de
+  retorno; partes que no aplican marcadas NO APLICA), `PROMPTS.md` (5 prompts para cualquier IA),
+  `tareas.json`, `proyecto/` (AGENTS.md, CLAUDE.md, GEMINI.md y el CLI) y `copiar.mjs` (copia sin
+  pisar, igual en Windows, macOS y Linux). No se entrega con huecos.
+- **Constructor literal:** reglas en `agents/constructor.md`, en el plano y en los prompts; el
+  reporte de cada tarea trae desviaciones y adivinanzas. **`registro <id> desviacion|adivinanza`**,
+  `registro [--json]` y `registro resolver <n>`; `estado` las cuenta y `validar` avisa las
+  adivinanzas que no se llevaron al plano. La fase 6 las corrige en el plano antes de la ola
+  siguiente.
+- **Errores conocidos del plano** en `validar` (`scripts/errores.mjs`): PL-01 conteos, PL-02 puertos,
+  PL-03 pruebas de error frágiles (sin código exacto, cortadas por `set -e` o con la variable
+  `status`, de solo lectura en zsh), PL-04 `.gitignore` tardío, PL-05 dependencias de partes NO
+  APLICA, PL-06 verificaciones que piden lo que deja el checkpoint, PL-07 verificaciones que solo
+  prueban que un archivo existe, PL-08 archivos ignorados, PL-09 archivos que nadie crea.
+- **`salida <código> -- <comando>`:** verificación de un código de salida exacto sin shell.
+- **`versiones revisar [--aplicar] [--incluir-mayores] [--json]`** (`scripts/versiones.mjs`): npm,
+  PyPI y crates.io; salto parche, menor o mayor (en 0.x el menor también rompe); deprecados salen 1.
+- **Aviso antes de esperar** (regla 17) y **el plano se sostiene solo** (regla 18).
+- **Proyecto de ejemplo** `examples/contador` y **prueba a ciegas** con `claude -p` sin plugin.
+- `docs/prompts.md` con los prompts para copiar. 95 pruebas → ver `npm test`.
+
 ## 3.0.0 · 2026-12-07
 
 Más fácil de usar, plan de trabajo desde el inicio y proyectos por módulos. Diez módulos de mejora (`docs/plan-3.0.md`).

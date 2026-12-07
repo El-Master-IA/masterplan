@@ -108,7 +108,7 @@ export function exportar({ plugin, raiz, mp, herramientas }) {
   // 1. CLI portable
   const bin = path.join(mp, 'bin')
   fs.mkdirSync(bin, { recursive: true })
-  for (const f of ['masterplan.mjs', 'contrato.mjs']) { fs.copyFileSync(path.join(plugin, 'scripts', f), path.join(bin, f)); anota(path.join(bin, f)) }
+  for (const f of ['masterplan.mjs', 'contrato.mjs', 'errores.mjs', 'versiones.mjs', 'plano.mjs']) { fs.copyFileSync(path.join(plugin, 'scripts', f), path.join(bin, f)); anota(path.join(bin, f)) }
   // Fuera del plugin, el CLI busca skills, plantillas y kits en .agents/ (ver PLUGIN en masterplan.mjs).
 
   // 2. Skills estándar

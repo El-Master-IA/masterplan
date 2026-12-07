@@ -36,6 +36,31 @@ En la app de escritorio (pestaña Code): botón **+** junto al campo de texto �
 **Necesitas:** Claude Code reciente, Node.js 20 o superior y git. Para construir el SaaS: una
 cuenta en los servicios que te recomiende para tu proyecto (te dice cuáles y cuándo).
 
+## Lo nuevo en 3.1: el plano se sostiene solo
+
+- **Camino arquitecto:** `/masterplan:empezar --solo-plano` hace la entrevista, el diseño y las
+  puertas, y entrega `masterplan/plano/`: un `PLANO.md` con todo lo decidido y el orden de
+  construcción, `PROMPTS.md` con los prompts para pegar, la lista de tareas y una copia segura de la
+  configuración. Se construye en una **sesión nueva**, en Claude Code o en cualquier otra IA, sin
+  el plugin.
+- **Constructor literal:** quien construye no rodea los defectos del plano ni rellena huecos;
+  se detiene y cuenta **desviaciones** y **adivinanzas** (`masterplan.mjs registro`). Cada una se
+  corrige en el plano, no solo en el código.
+- **Prueba a ciegas:** otra sesión, sin contexto y sin el plugin, construye el proyecto de ejemplo
+  (`examples/contador`) solo con el plano. Lo que encontró cada ciclo se volvió una regla:
+  `docs/medicion-3.1.md`.
+- **Errores conocidos del plano revisados por máquina** (`validar`, PL-01 a PL-09): conteos que no
+  cuadran, un dato con dos valores, pruebas de error frágiles, `.gitignore` tardío, partes NO APLICA
+  de las que algo depende, verificaciones que piden lo que solo deja el checkpoint, archivos
+  ignorados o que nadie crea.
+- **`salida <código> -- <comando>`:** prueba que un comando falla con el código exacto, igual en
+  bash, zsh y PowerShell, sin comillas que frenen los controles de permisos.
+- **Versiones al día:** `/masterplan:seguir versiones` vuelve a consultar npm, PyPI y crates.io y
+  dice qué cambió, qué rompe y qué está deprecado; `--aplicar` escribe solo lo que no rompe.
+- **Te avisa antes de esperar:** cuánto tarda cada tramo largo antes de empezarlo.
+- **Prompts listos para copiar** para instalar, empezar, construir en cualquier IA, seguir otro día
+  y destrabar una verificación: `docs/prompts.md`.
+
 ## Lo nuevo en 3.0
 
 - **Cuatro comandos:** `empezar`, `seguir`, `cambio` y `auditar`. Estado, olas, relevo y piloto
@@ -180,6 +205,12 @@ producto y te lo muestra en un bloque "Asumí esto" que corriges en una línea.
   `exportar`, `pgtap-resumen` y `proveedores` (`recomendar`, `lista`, `ver`, `validar`). `ayuda` los explica.
 
 ## Usarlo en otras herramientas
+
+La forma más corta: `/masterplan:empezar --solo-plano` o, con un proyecto ya planeado,
+`/masterplan:seguir plano`. Abre una sesión nueva en la carpeta del proyecto, en la herramienta que
+quieras, y pega el prompt 1 de `masterplan/plano/PROMPTS.md`.
+
+Para seguir trabajando con las skills y el CLI de Masterplan en otra herramienta:
 
 Masterplan nace en Claude Code, pero el proyecto que construye se puede seguir en otras. Desde la
 raíz del proyecto:

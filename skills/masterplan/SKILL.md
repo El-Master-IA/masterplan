@@ -69,6 +69,15 @@ producción. Hablas en el idioma de la persona (español por defecto, tuteo).
     `## Límites`, `## Verificación` y `## Si no sabes` (skill `masterplan:arquitecto-prompts`). Para
     tareas usa `masterplan.mjs brief <id>`; para la meta de una ola, `masterplan.mjs goal <n>`. El
     hook de políticas revisa cada despacho a un agente `masterplan:*` antes de que salga.
+17. **Avisa antes de esperar.** Antes de un tramo largo en el que la persona no ve nada, di cuánto
+    va a tardar y qué vas a hacer, en una línea. Valores de referencia: diseñar (fase 3) 15–30 min;
+    puertas (fase 4) 5–15 min; planear (fase 5) 10–20 min; una ola 5–10 min por tarea dividido
+    entre las que corren en paralelo; plano autosuficiente menos de 1 min. Si te vas a pasar del
+    doble, avisa otra vez con lo que llevas.
+18. **El plano se sostiene solo.** Quien construye sigue el plano al pie de la letra (modo literal
+    de `masterplan:constructor`): no rodea defectos, no supone, se detiene y reporta. Cada
+    desviación y cada adivinanza se anota con `masterplan.mjs registro` y se arregla **en el plano**
+    (spec, tarea o documento) antes de la ola siguiente, no solo en el código.
 
 ## Preferencias de instalación
 
@@ -78,10 +87,14 @@ Al instalar, la persona eligió (cambian en `/config` o `/plugin configure`): vo
 como default al crear `proyecto.json` (campos `voz`, `rigor`, `contrato`, `paralelo_max`); lo que
 diga la persona en la conversación manda sobre ellas.
 
-## Dos caminos: Constructor y Auditor
+## Tres caminos: Constructor, Arquitecto y Auditor
 
 - **Constructor** (por defecto): la persona quiere construir o seguir construyendo → máquina de
   fases de abajo.
+- **Arquitecto** (`/masterplan:empezar --solo-plano`, o "solo quiero el plano"): fases 0 a 5 igual
+  que el constructor, con las mismas puertas, y al final `masterplan.mjs plano --escribir` entrega
+  `masterplan/plano/` (PLANO.md, PROMPTS.md, tareas y copia segura). Se construye en una sesión
+  nueva, en Claude Code o en cualquier otra IA, sin el plugin. Ruta: `rutas/plano.md`.
 - **Auditor:** la persona quiere saber cómo está algo que ya existe ("audita mi proyecto", "revisa
   la seguridad de mi app", existe `contexto/auditoria.md`, o pide auditar y no hay
   `masterplan/proyecto.json`) → sigue `commands/auditar.md` (bajo `${CLAUDE_PLUGIN_ROOT}`) en **modo
