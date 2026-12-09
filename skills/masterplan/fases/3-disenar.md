@@ -76,6 +76,12 @@ Regla de silencio cero: cada dimensión queda decidida, pospuesta (Non-Goal) o c
 En `arquitectura.md`, tabla de costo mensual a 1× y 10× por servicio y el punto donde el precio
 salta. Usa los planes vigentes; si no los verificaste hoy, márcalo "verificar".
 
+## 5. Estructura por módulos
+`arquitectura.md` dice dónde vive cada módulo (`raiz_modulos`, por defecto `src/modules`), qué
+expone su `index` y cómo se hace cumplir el límite (regla de lint del perfil y
+`masterplan.mjs modulo revisar` en CI). Sigue `masterplan:kit-modulos`; las pruebas y el CI salen de
+`masterplan:kit-pruebas` y `masterplan:kit-ci`.
+
 ## Puerta
 - [ ] Los 7 documentos existen y `node "${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" validar` no
       reporta BLOCKER de estructura

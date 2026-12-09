@@ -18,6 +18,12 @@ export type MasterplanMensaje = {
   leidoPor: string[]
 }
 
+export type MasterplanAvance = {
+  nombre: string
+  hechas: number
+  total: number
+}
+
 export type MasterplanResumen = {
   proyecto: string
   raiz: string
@@ -26,6 +32,11 @@ export type MasterplanResumen = {
   tareasHechas: number
   tareasTotal: number
   siguiente?: string
+  // Los campos siguientes pueden faltar en un estado guardado por una versión anterior del mod.
+  modulos?: MasterplanAvance[]
+  olas?: MasterplanAvance[]
+  bloqueadas?: number
+  planRuta?: string
   sesiones: MasterplanSesion[]
   sinLeer: number
 }

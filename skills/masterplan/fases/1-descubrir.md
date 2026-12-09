@@ -48,5 +48,5 @@ Guárdalo en `proyecto.json.rigor` y en `decisiones.log`. Los números exactos l
 
 ## Puerta
 - [ ] Tipo confirmado por la persona
-- [ ] `proyecto.json`: `tipo`, `audiencia`, `escala`, `etapa`, `rigor`, `restricciones`, `metricaExito`, `fase: 2`
+- [ ] `proyecto.json`: `tipo`, `audiencia`, `escala`, `etapa`, `rigor`, `restricciones`, `metricaExito`, `objetivo` (una o dos frases), `fase: 2`
 - [ ] Decisiones en `decisiones.log`

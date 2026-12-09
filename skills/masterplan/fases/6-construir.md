@@ -42,6 +42,20 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    - Sin ninguna de las dos: subagentes `masterplan:constructor` en segundo plano con
      `isolation: worktree`, uno por tarea, en el mismo mensaje.
    - Último recurso: imprime los briefs y dile a la persona cómo abrir un chat nuevo por cada uno.
+   - Los briefs ya cumplen el contrato de `masterplan:arquitecto-prompts`. Si escribes otra
+     instrucción para una sesión o agente, usa sus seis secciones (`masterplan.mjs brief <id>` para
+     una tarea suelta).
+   - **Workflow** (cliente con workflows): `/masterplan:ola-workflow` corre preparar → constructores
+     en paralelo → revisor y seguridad en un solo workflow (`workflows/README.md`). La integración
+     sigue siendo tuya (paso 5).
+   - **Meta de la ola:** activa `masterplan.mjs goal <n> --activar` al lanzar la ola. El hook Stop
+     del plugin no deja cerrar la sesión hasta que las tareas estén en `hecha` y el gate en 0, y se
+     suelta solo ante una tarea bloqueada, un pendiente de la persona o el tope de turnos.
+   - **Vigilar sin preguntar:** mientras las sesiones trabajan, `/loop` con la plantilla de
+     `masterplan:arquitecto-prompts` vigila CI o despliegues de preview y se detiene solo.
+   - Ofrece a la persona la meta de la ola lista para pegar: `masterplan.mjs goal <n>` devuelve un
+     `/goal` que se cumple solo cuando las tareas están en `hecha` y el gate sale con 0 a la vista,
+     con su límite de turnos.
    - Con 1 sola tarea libre, impleméntala tú con un `masterplan:constructor` normal.
 4. **No hagas polling.** Cada sesión avisa al terminar (nota de sesión o buzón del mod). Mientras
    esperas, prepara la siguiente ola (`ola <n+1>` en seco) o responde a la persona.
@@ -49,7 +63,9 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    a. Trae la rama `mp-<id>` (`git merge --no-ff mp-<id>`); si choca, resuelve y deja el motivo en
       `decisiones.log`.
    b. Con todas las ramas de la ola integradas, corre **una sola vez** el gate rápido de
-      `plan/gate.md` (typecheck, lint y la suite de pruebas). Cada sesión ya dejó la salida de sus
+      `plan/gate.md` (typecheck, lint y la suite de pruebas) y guarda su salida en
+      `masterplan/evidencia/ola-<n>.gate.txt` terminada en la línea `exit <código>` (la meta de la
+      ola la lee de ahí). Corre también `masterplan.mjs modulo revisar` si el proyecto tiene módulos. Cada sesión ya dejó la salida de sus
       `verificar` en `masterplan/evidencia/<id>.txt` (**un solo archivo por tarea**); no los
       repitas uno por uno. Solo si el gate falla, corre los `verificar` de las tareas implicadas
       para ubicar cuál lo rompió y añade esa salida a su evidencia.
@@ -60,6 +76,11 @@ tenga que ser el pegamento entre herramientas, y lo más rápido que permitan la
    e. Con todo en 0 y sin bloqueos: corre el `checkpoint` de cada tarea y
       `masterplan.mjs tarea <id> hecha`. Una línea a la persona por tarea: "T05 lista: aislamiento
       probado (2/2 tests)."
+   f. **Desviaciones y adivinanzas.** Cada constructor las reporta (modo literal). Anota cada una:
+      `masterplan.mjs registro <id> desviacion|adivinanza "qué pasó"`. Antes de lanzar la ola
+      siguiente, llévalas al plano: corrige la spec, la tarea o el documento que faltaba (o abre
+      `cambio nuevo`), regenera `plano --escribir` y marca `registro resolver <n> "dónde"`. Un hueco
+      corregido solo en el código vuelve a aparecer en la próxima tarea.
 6. **Si falla:** la sesión corrige (máx. 2 intentos). Al tercer fallo, la tarea queda `bloqueada`
    con la razón (`tarea <id> bloqueada <motivo>`), su rama no se integra y **las demás siguen**.
    Si una tarea posterior depende de la bloqueada, espera; las que no dependen no se detienen.

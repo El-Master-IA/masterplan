@@ -1,0 +1,34 @@
+{
+  "nombre": "contador",
+  "modo": "greenfield",
+  "tipo": "cli-libreria",
+  "fase": 5,
+  "creado": "2026-12-07",
+  "rigor": "bajo",
+  "objetivo": "Un programa de terminal que cuenta palabras, líneas y caracteres de un archivo de texto y los imprime en JSON.",
+  "metricaExito": "node bin/contador.mjs masterplan/datos.md imprime un JSON válido con las tres cuentas y sale 0.",
+  "alcance": {
+    "flujoPrincipal": [
+      "La persona corre node bin/contador.mjs <archivo>",
+      "El programa imprime {\"palabras\":n,\"lineas\":n,\"caracteres\":n} y sale 0"
+    ],
+    "noGoals": [
+      "Leer varios archivos a la vez",
+      "Leer desde la entrada estándar",
+      "Contar en PDF o Word",
+      "Publicar en npm",
+      "Opciones de formato distintas de JSON",
+      "Manejar errores de lectura distintos de archivo inexistente (una carpeta, permisos): se propagan"
+    ]
+  },
+  "modulos": [
+    {
+      "nombre": "conteo",
+      "objetivo": "contar palabras, líneas y caracteres"
+    }
+  ],
+  "versiones": {},
+  "capacidades": [
+    "cli"
+  ]
+}

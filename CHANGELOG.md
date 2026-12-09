@@ -1,5 +1,81 @@
 # Cambios
 
+## 3.1.0 · 2026-12-07
+
+El plano se sostiene solo: Masterplan también funciona como arquitecto puro y lo comprueba con
+construcciones a ciegas (`docs/medicion-3.1.md`).
+
+- **Camino arquitecto** (`/masterplan:empezar --solo-plano`, `/masterplan:seguir plano`) y
+  **`masterplan.mjs plano [--escribir]`**: `masterplan/plano/` con `PLANO.md` (todo el diseño y el
+  orden de construcción; cada tarea con Hacer, Hecho cuando, Verificar, Checkpoint y punto de
+  retorno; partes que no aplican marcadas NO APLICA), `PROMPTS.md` (5 prompts para cualquier IA),
+  `tareas.json`, `proyecto/` (AGENTS.md, CLAUDE.md, GEMINI.md y el CLI) y `copiar.mjs` (copia sin
+  pisar, igual en Windows, macOS y Linux). No se entrega con huecos.
+- **Constructor literal:** reglas en `agents/constructor.md`, en el plano y en los prompts; el
+  reporte de cada tarea trae desviaciones y adivinanzas. **`registro <id> desviacion|adivinanza`**,
+  `registro [--json]` y `registro resolver <n>`; `estado` las cuenta y `validar` avisa las
+  adivinanzas que no se llevaron al plano. La fase 6 las corrige en el plano antes de la ola
+  siguiente.
+- **Errores conocidos del plano** en `validar` (`scripts/errores.mjs`): PL-01 conteos, PL-02 puertos,
+  PL-03 pruebas de error frágiles (sin código exacto, cortadas por `set -e` o con la variable
+  `status`, de solo lectura en zsh), PL-04 `.gitignore` tardío, PL-05 dependencias de partes NO
+  APLICA, PL-06 verificaciones que piden lo que deja el checkpoint, PL-07 verificaciones que solo
+  prueban que un archivo existe, PL-08 archivos ignorados, PL-09 archivos que nadie crea, PL-10
+  falta de `.gitattributes` (los saltos de línea cambian al clonar en Windows).
+- **`salida <código> -- <comando>`:** verificación de un código de salida exacto sin shell, igual en
+  bash, zsh y PowerShell, sin comillas que frenen los controles de permisos de las IA.
+- **`cierre [--json]`:** clona el repositorio a una carpeta temporal y corre ahí el gate rápido.
+- **`versiones revisar [--aplicar] [--incluir-mayores] [--json]`** (`scripts/versiones.mjs`): npm,
+  PyPI y crates.io; salto parche, menor o mayor (en 0.x el menor también rompe); deprecados salen 1.
+- **Aviso antes de esperar** (regla 17) y **el plano se sostiene solo** (regla 18).
+- **Proyecto de ejemplo** `examples/contador` y **prueba a ciegas** con `claude -p` sin plugin.
+- `docs/prompts.md` con los prompts para copiar. 95 pruebas → ver `npm test`.
+
+## 3.0.0 · 2026-12-07
+
+Más fácil de usar, plan de trabajo desde el inicio y proyectos por módulos. Diez módulos de mejora (`docs/plan-3.0.md`).
+
+### Módulo 1 · Entrada única
+- **Cuatro comandos**: `empezar [--rapido]`, `seguir [estado | ola | relevo | auto]`, `cambio` y `auditar`. Los comandos `rapido`, `estado`, `ola`, `relevo` y `auto` pasaron a ser opciones; su detalle vive en `skills/masterplan/rutas/`.
+- **Preferencias al instalar** (`userConfig`): voz, rigor por defecto, contrato (avisar o estricto) y tareas en paralelo. Se cambian en `/config`.
+
+### Módulo 2 · Plan de trabajo desde el inicio
+- **`masterplan.mjs plan [--escribir]`** genera `masterplan/PLAN.md`: objetivo, flujo principal, fuera de alcance, módulos con avance, hoja de ruta por tramo con tiempo medido o estimado, olas y siguiente paso. Se entrega al cerrar la fase 2 (o la 1 en modo rápido) y se regenera en cada fase y ola.
+- `validar` exige `PLAN.md` desde la fase 3 en proyectos nuevos; `estado` muestra el avance por módulo.
+
+### Módulo 3 · Proyecto por módulos
+- `proyecto.json.modulos` y el campo `modulo` en cada tarea (validado contra los módulos declarados).
+- **`masterplan.mjs modulo nuevo <nombre>`** crea `src/modules/<nombre>` con su `index` (contrato), `ui/`, `logica/`, `datos/` y su prueba (vitest, jest o node:test según el proyecto).
+- **`masterplan.mjs modulo revisar`** sale 1 si un archivo importa la parte interna de otro módulo (alias `@/modules/…` o rutas relativas); acepta `index` e `index.server`.
+
+### Módulo 4 · Meta de ola
+- **`masterplan.mjs goal <n> --activar`** y el hook Stop `scripts/meta.mjs`: la sesión no se detiene hasta que las tareas de la ola están en `hecha` y `masterplan/evidencia/ola-<n>.gate.txt` dice `exit 0`. Se suelta sola ante una tarea bloqueada, un pendiente de la persona o el tope de turnos. A diferencia de `/goal`, comprueba archivos, no la charla.
+
+### Módulo 5 · Workflows y loops
+- **`/masterplan:ola-workflow`** (`workflows/ola.js`): preparar → constructores en paralelo → revisor de código y auditor de seguridad, con prompts que cumplen el contrato. La integración sigue en manos del conductor.
+- Plantilla de `/loop` para vigilar CI y despliegues en `masterplan:arquitecto-prompts`.
+
+### Módulo 6 · Mod 2.0
+- Panel con avance por módulo y por ola, ruta del plan, tareas bloqueadas; banda con el siguiente paso; aviso cuando una tarea pasa a hecha o bloqueada.
+
+### Módulo 7 · Kits nuevos
+- `masterplan:kit-modulos`, `masterplan:kit-pruebas` y `masterplan:kit-ci` (con `ci.yml` de ejemplo y regla de lint de límites).
+
+### Módulo 8 · Portabilidad
+- **`masterplan.mjs exportar`**: `AGENTS.md` (bloque propio, respeta lo existente), `GEMINI.md`, skills estándar en `.agents/skills/` (kits, agentes como `agente-*`, comandos como `mp-*`) y el CLI en `masterplan/bin/`. Investigación con fuentes en `docs/portabilidad.md` (Codex, Antigravity, Grok Build/Cursor, Gemini CLI, Hermes).
+
+### Módulo 9 · Medición
+- Casos de `claude plugin eval` en `evals/` (arranque rápido y contrato de instrucciones) y `docs/medicion-3.0.md`.
+
+### Módulo 0 · Contrato de instrucciones
+Toda instrucción que Masterplan escribe sola sale con la misma estructura y se revisa antes de despacharse.
+
+- **Skill `masterplan:arquitecto-prompts`**: seis secciones fijas (Objetivo, Contexto, Entregable, Límites, Verificación, Si no sabes), reglas de redacción, tabla de qué pieza usar (skill, subagente, hook, `/goal`, `/loop`, workflow, mod) y plantillas para revisores, sesiones, workflows, `/goal` y `/loop`.
+- **Briefs con el contrato.** `ola --escribir` y el nuevo `masterplan.mjs brief <id>` producen instrucciones con las seis secciones.
+- **`masterplan.mjs goal [n]`**: la meta de una ola lista para pegar como `/goal`, demostrable con salidas visibles (`estado` y el gate rápido de `plan/gate.md`), con restricciones y límite de turnos.
+- **`masterplan.mjs instruccion revisar <archivo|->`**: revisa cualquier instrucción (secciones, palabras vagas, mayúsculas enfáticas, verificación sin comando, largo). Sale 1 si no cumple.
+- **Revisión en el hook (`MP-INS-01`)**: cada despacho a un agente `masterplan:*` o sesión nueva de Masterplan se revisa antes de salir. Por defecto avisa; con `proyecto.json.contrato: "estricto"` bloquea.
+
 ## 2.0.0 · 2026-11-11
 
 Calidad de lo construido: mejores bases desde la primera ola, cambios pequeños sin ceremonia y tiempos medidos.

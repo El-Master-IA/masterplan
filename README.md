@@ -36,6 +36,54 @@ En la app de escritorio (pestaña Code): botón **+** junto al campo de texto �
 **Necesitas:** Claude Code reciente, Node.js 20 o superior y git. Para construir el SaaS: una
 cuenta en los servicios que te recomiende para tu proyecto (te dice cuáles y cuándo).
 
+## Lo nuevo en 3.1: el plano se sostiene solo
+
+- **Camino arquitecto:** `/masterplan:empezar --solo-plano` hace la entrevista, el diseño y las
+  puertas, y entrega `masterplan/plano/`: un `PLANO.md` con todo lo decidido y el orden de
+  construcción, `PROMPTS.md` con los prompts para pegar, la lista de tareas y una copia segura de la
+  configuración. Se construye en una **sesión nueva**, en Claude Code o en cualquier otra IA, sin
+  el plugin.
+- **Constructor literal:** quien construye no rodea los defectos del plano ni rellena huecos;
+  se detiene y cuenta **desviaciones** y **adivinanzas** (`masterplan.mjs registro`). Cada una se
+  corrige en el plano, no solo en el código.
+- **Prueba a ciegas:** otra sesión, sin contexto y sin el plugin, construye el proyecto de ejemplo
+  (`examples/contador`) solo con el plano. Lo que encontró cada ciclo se volvió una regla:
+  `docs/medicion-3.1.md`.
+- **Errores conocidos del plano revisados por máquina** (`validar`, PL-01 a PL-10): conteos que no
+  cuadran, un dato con dos valores, pruebas de error frágiles, `.gitignore` tardío, partes NO APLICA
+  de las que algo depende, verificaciones que piden lo que solo deja el checkpoint, archivos
+  ignorados o que nadie crea, saltos de línea sin fijar (PL-10).
+- **`cierre`:** corre el gate en una copia limpia del repositorio, para que lo que solo funciona
+  en tu carpeta salga antes de que lo descubra otra persona.
+- **`salida <código> -- <comando>`:** prueba que un comando falla con el código exacto, igual en
+  bash, zsh y PowerShell, sin comillas que frenen los controles de permisos.
+- **Versiones al día:** `/masterplan:seguir versiones` vuelve a consultar npm, PyPI y crates.io y
+  dice qué cambió, qué rompe y qué está deprecado; `--aplicar` escribe solo lo que no rompe.
+- **Te avisa antes de esperar:** cuánto tarda cada tramo largo antes de empezarlo.
+- **Prompts listos para copiar** para instalar, empezar, construir en cualquier IA, seguir otro día
+  y destrabar una verificación: `docs/prompts.md`.
+
+## Lo nuevo en 3.0
+
+- **Cuatro comandos:** `empezar`, `seguir`, `cambio` y `auditar`. Estado, olas, relevo y piloto
+  automático son opciones de `seguir` (`/masterplan:seguir ola`, `/masterplan:seguir estado`…).
+- **Plan de trabajo desde la primera sesión:** al cerrar el alcance recibes `masterplan/PLAN.md`
+  con objetivo, fuera de alcance, módulos, hoja de ruta con tiempos y el siguiente paso. Se
+  actualiza solo al cerrar cada fase y cada ola.
+- **Proyecto por módulos:** cada parte del negocio vive en `src/modules/<módulo>` con una sola
+  puerta pública y su prueba. `modulo revisar` falla el CI si un módulo se mete en las tripas de otro.
+- **Instrucciones con contrato:** todo lo que Masterplan le pasa a otro agente lleva objetivo,
+  contexto, entregable, límites, verificación y qué hacer si no sabe. Un hook lo revisa antes de
+  que salga.
+- **Meta de ola:** con `goal <n> --activar`, la sesión no se detiene hasta que la ola está en verde
+  de verdad (tareas hechas y gate en 0), y se suelta sola ante un bloqueo o algo que solo tú decides.
+- **Workflow de ola** (`/masterplan:ola-workflow`), **panel con avance por módulo** y avisos.
+- **Kits nuevos:** módulos, pruebas y CI.
+- **Otras herramientas:** `exportar` deja el proyecto listo para seguir en Codex, Antigravity,
+  Gemini CLI, Grok Build (antes Cursor) o Hermes (`AGENTS.md`, skills estándar y el CLI).
+- **Al instalar eliges** cómo te habla, el rigor por defecto, si el contrato avisa o bloquea y
+  cuántas tareas corren en paralelo (`/config` para cambiarlo).
+
 ## Empezar
 
 Abre Claude Code en una carpeta vacía (o en tu proyecto existente) y cuéntale tu idea con tus palabras:
@@ -44,7 +92,11 @@ Abre Claude Code en una carpeta vacía (o en tu proyecto existente) y cuéntale 
 Quiero construir un sistema de citas para barberías. Hoy los clientes escriben por WhatsApp y se cruzan las horas.
 ```
 
-(El atajo es `/masterplan:empezar <tu idea>`.)
+(El atajo es `/masterplan:empezar <tu idea>`; con `--rapido` son solo 3 preguntas y defaults declarados.)
+
+Al cerrar el alcance te entrega el **plan de trabajo** (`masterplan/PLAN.md`): qué se construye,
+qué no, en qué módulos, en qué orden y cuánto falta. Lo ves en cualquier momento con
+`/masterplan:seguir estado`.
 
 Masterplan lee primero lo que ya hay, te hace **una pregunta a la vez** con su recomendación y
 avanza por fases, agrupadas en cuatro tramos: definir, diseñar y aprobar, construir y publicar.
@@ -136,11 +188,9 @@ producto y te lo muestra en un bloque "Asumí esto" que corriges en una línea.
 - **12 agentes, uno por tipo de tarea:** explorador, investigador de versiones, arquitecto de
   datos, diseñador, revisor del plano, crítico del diseño, constructor, revisor de código, auditor de seguridad,
   auditor de frontend, auditor de bases técnicas y desplegador.
-- **Comandos:** `/masterplan:empezar`, `/masterplan:seguir`, `/masterplan:rapido`,
-  `/masterplan:ola` (construcción en paralelo, una sesión nueva por tarea),
-  `/masterplan:estado`, `/masterplan:auditar`, `/masterplan:cambio`, `/masterplan:relevo`,
-  `/masterplan:auto`.
-- **Piloto automático (1.5):** `/masterplan:auto` permite que Masterplan siga solo, sesión tras sesión, hasta terminar; se detiene ante producción, cobros, mensajes, borrados, cuentas y llaves.
+- **Comandos (4):** `/masterplan:empezar [--rapido]`, `/masterplan:seguir [estado | ola | relevo | auto]`,
+  `/masterplan:cambio` y `/masterplan:auditar`. Workflow: `/masterplan:ola-workflow`.
+- **Piloto automático (1.5):** `/masterplan:seguir auto` permite que Masterplan siga solo, sesión tras sesión, hasta terminar; se detiene ante producción, cobros, mensajes, borrados, cuentas y llaves.
 - **Velocidad (2.0):** cuatro tramos de sesión en vez de un relevo por fase, kits en dos mitades
   (decidir y construir), agentes de diseño y de revisión en paralelo, el brief de cada tarea trae
   lo que necesita de su kit y `estado` muestra cuánto tomó cada fase.
@@ -152,8 +202,29 @@ producto y te lo muestra en un bloque "Asumí esto" que corriges en una línea.
   migraciones editadas, HTML sin sanitizar. Solo actúan en carpetas con un proyecto Masterplan.
 - **Conexiones (MCP) listas:** Supabase (solo lectura), Vercel, Context7 (documentación al día) y
   Playwright (pruebas de interfaz). Supabase y Vercel te piden iniciar sesión la primera vez.
-- **CLI sin dependencias** `scripts/masterplan.mjs`: `estado`, `fase`, `reglas`, `validar`, `tarea`, `ola`,
-  `auditoria`, `deriva`, `cambio`, `relevo`, `auto`, `buzon`, `pgtap-resumen` y `proveedores` (`recomendar`, `lista`, `ver`, `validar`).
+- **CLI sin dependencias** `scripts/masterplan.mjs`: `estado`, `plan`, `modulo`, `fase`, `reglas`, `validar`,
+  `tarea`, `ola`, `brief`, `goal`, `instruccion`, `auditoria`, `deriva`, `cambio`, `relevo`, `auto`, `buzon`,
+  `exportar`, `pgtap-resumen` y `proveedores` (`recomendar`, `lista`, `ver`, `validar`). `ayuda` los explica.
+
+## Usarlo en otras herramientas
+
+La forma más corta: `/masterplan:empezar --solo-plano` o, con un proyecto ya planeado,
+`/masterplan:seguir plano`. Abre una sesión nueva en la carpeta del proyecto, en la herramienta que
+quieras, y pega el prompt 1 de `masterplan/plano/PROMPTS.md`.
+
+Para seguir trabajando con las skills y el CLI de Masterplan en otra herramienta:
+
+Masterplan nace en Claude Code, pero el proyecto que construye se puede seguir en otras. Desde la
+raíz del proyecto:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" exportar
+```
+
+(Sin Claude Code: clona este repo y corre `node <repo>/scripts/masterplan.mjs exportar`.) Deja un
+`AGENTS.md` (Codex, Antigravity, Grok Build, Hermes), un `GEMINI.md` (Gemini CLI), las skills en
+`.agents/skills/` y el CLI en `masterplan/bin/`. Lo que en Claude Code garantizan los hooks, en
+las demás lo hacen cumplir los comandos del CLI y el CI. Detalle y fuentes: `docs/portabilidad.md`.
 
 ## Elegir herramientas
 

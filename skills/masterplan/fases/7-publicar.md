@@ -8,7 +8,8 @@ Corre cada comando de `plan/gate.md` desde un checkout limpio. Todos salen 0. Gu
 `masterplan/evidencia/gate.txt`.
 
 ## 2. Auditoría (skill `masterplan:auditor`)
-Despacha en paralelo, en un solo mensaje:
+Despacha en paralelo, en un solo mensaje (cada instrucción con la plantilla de revisión de
+`masterplan:arquitecto-prompts`):
 - `masterplan:auditor-seguridad` — secretos, authz, RLS contra la matriz de `seguridad.md`,
   inyección, headers, dependencias.
 - `masterplan:auditor-frontend` — accesibilidad (axe), rendimiento (Lighthouse con presupuestos de

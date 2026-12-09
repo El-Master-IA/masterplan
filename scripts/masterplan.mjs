@@ -5,16 +5,24 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { revisarErrores } from './errores.mjs'
 
 const RAIZ = process.cwd()
 const MP = path.join(RAIZ, 'masterplan')
-const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// Dentro del plugin: la carpeta del plugin. Copiado a masterplan/bin/ (exportar): las skills viven en .agents/.
+const PLUGIN = (() => {
+  const p = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  return fs.existsSync(path.join(p, 'skills')) ? p : path.join(RAIZ, '.agents')
+})()
 const PLANTILLAS = path.join(PLUGIN, 'skills', 'masterplan', 'plantillas')
 
 const FASES = ['contexto', 'descubrir', 'recortar', 'disenar', 'puertas', 'planear', 'construir', 'publicar', 'operar']
 const ESTADOS_TAREA = ['pendiente', 'en-curso', 'hecha', 'bloqueada']
+// Archivos del CLI que viajan juntos (exportar y plano los copian a masterplan/bin/).
+export const ARCHIVOS_CLI = ['masterplan.mjs', 'contrato.mjs', 'errores.mjs', 'versiones.mjs', 'plano.mjs']
 const RIGOR = ['bajo', 'medio', 'alto']
 const FASES_PRODUCTO = ['nucleo', 'ampliacion']
 const HACER_MAX = 600
@@ -103,14 +111,206 @@ function cmdEstado() {
   console.log(`Proyecto: ${pr.nombre}  (${pr.modo}${pr.tipo ? ', ' + pr.tipo : ''})`)
   console.log(`Fase: ${pr.fase} · ${FASES[pr.fase]} · rigor ${pr.rigor || 'medio (por defecto)'} · autonomía ${pr.autonomia || 'guiada'}`)
   if (ts.length) console.log(`Tareas: ${cuenta.hecha}/${ts.length} hechas · ${cuenta['en-curso']} en curso · ${cuenta.bloqueada} bloqueadas`)
+  const porMod = avancePorModulo(ts)
+  if (porMod.length > 1 || (porMod[0] && porMod[0].nombre !== 'general')) console.log(`Módulos: ${porMod.map(m => `${m.nombre} ${m.hechas}/${m.total}`).join(' · ')}`)
   const sig = siguientes(ts)
   if (sig.length) console.log(`Siguiente: ${sig.map(t => `${t.id} (${t.titulo})`).join(', ')}`)
+  if (existe(path.join(MP, 'PLAN.md'))) console.log('Plan de trabajo: masterplan/PLAN.md')
+  const reg = registro()
+  if (reg.length) {
+    const n = t => reg.filter(r => r.tipo === t).length
+    console.log(`Construcción literal: ${n('desviacion')} desviaciones · ${n('adivinanza')} adivinanzas · ${reg.filter(r => !r.resuelta).length} sin llevar al plano`)
+  }
   if (relevos.length) console.log(`Último relevo: ${rel(relevos.at(-1))}`)
   if (buzon.length) console.log(`Buzón: ${buzon.length} mensaje(s) sin leer → node masterplan.mjs buzon leer`)
   const tiempos = Object.entries(pr.tiempos || {}).filter(([, v]) => v.inicio).sort(([a], [b]) => a - b)
   if (tiempos.length) console.log(`Tiempos: ${tiempos.map(([f, v]) => `${FASES[f]} ${duracion(new Date(v.fin || Date.now()) - new Date(v.inicio))}${v.fin ? '' : ' (en curso)'}`).join(' · ')}`)
   if (pr.produccion?.url) console.log(`Producción: ${pr.produccion.url}`)
   console.log('✓ contrato válido')
+}
+
+// ---------- módulos del producto ----------
+const MODULO = /^[a-z][a-z0-9-]*$/
+function avancePorModulo(ts) {
+  const m = new Map()
+  for (const t of ts) {
+    const k = t.modulo || 'general'
+    const v = m.get(k) || { nombre: k, total: 0, hechas: 0, olas: new Set() }
+    v.total++; if (t.estado === 'hecha') v.hechas++; v.olas.add(t.ola)
+    m.set(k, v)
+  }
+  return [...m.values()].sort((a, b) => (a.nombre === 'general') - (b.nombre === 'general') || a.nombre.localeCompare(b.nombre))
+    .map(v => ({ ...v, olas: [...v.olas].sort((a, b) => a - b) }))
+}
+const raizModulos = pr => (pr.raiz_modulos || 'src/modules').replace(/\\/g, '/').replace(/\/$/, '')
+
+function cmdModulo([sub, nombre, ...resto]) {
+  const pr = proyecto()
+  const base = raizModulos(pr)
+  if (sub === 'nuevo') {
+    if (!nombre || !MODULO.test(nombre)) fallar('Uso: modulo nuevo <nombre-en-kebab-case> ["objetivo en una frase"]')
+    const dir = path.join(RAIZ, base, nombre)
+    const pkg = existe(path.join(RAIZ, 'package.json')) ? leer(path.join(RAIZ, 'package.json')) : ''
+    const ts = existe(path.join(RAIZ, 'tsconfig.json')) || /typescript/.test(pkg)
+    const ext = ts ? 'ts' : 'js'
+    const camel = nombre.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase())
+    const creados = []
+    const crear = (r, t) => { const p = path.join(dir, r); if (!existe(p)) { escribir(p, t); creados.push(rel(p)) } }
+    crear(`index.${ext}`, `// Módulo ${nombre}: esta es su única puerta pública. Otros módulos importan solo desde aquí
+// (@/modules/${nombre}), nunca de ui/, logica/ ni datos/. Ver masterplan:kit-modulos.
+
+export const ${camel} = {
+  nombre: '${nombre}'
+}
+`)
+    for (const c of ['ui', 'logica', 'datos']) crear(`${c}/.gitkeep`, '')
+    const runner = /vitest/.test(pkg) ? `import { describe, it, expect } from 'vitest'` : /jest/.test(pkg) ? '' : `import { test as it, describe } from 'node:test'\nimport assert from 'node:assert/strict'\nconst expect = v => ({ toBe: e => assert.equal(v, e) })`
+    crear(`${nombre}.test.${ext}`, `${runner}
+import { ${camel} } from './index${ts ? '' : '.js'}'
+
+describe('${nombre}', () => {
+  it('expone su contrato público', () => {
+    expect(${camel}.nombre).toBe('${nombre}')
+  })
+})
+`)
+    pr.modulos = pr.modulos || []
+    if (!pr.modulos.some(m => m.nombre === nombre)) { pr.modulos.push({ nombre, objetivo: resto.join(' ') || '(por definir)' }); guardarProyecto(pr) }
+    console.log(creados.length ? `✓ módulo ${nombre}:\n${creados.map(c => '  ' + c).join('\n')}` : `El módulo ${nombre} ya existía; no cambié archivos.`)
+    return
+  }
+  if (sub === 'revisar') {
+    const raiz = path.join(RAIZ, base)
+    const json = [nombre, ...resto].includes('--json')
+    const violaciones = []
+    const fuentes = archivos(path.join(RAIZ, 'src'), p => /\.(m?[jt]sx?|vue|svelte)$/.test(p))
+    for (const f of fuentes) {
+      const relF = path.relative(raiz, f).split(path.sep)
+      const propio = relF[0] !== '..' && !path.isAbsolute(relF[0]) && relF.length > 1 ? relF[0] : null
+      const texto = leer(f)
+      for (const m of texto.matchAll(/(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+        const esp = m[1] || m[2] || m[3]
+        let destino = null
+        const alias = esp.match(/^(?:@|~|#)\/modules\/(.+)$/)
+        if (alias) destino = alias[1].split('/')
+        else if (esp.startsWith('.')) {
+          const r = path.relative(raiz, path.resolve(path.dirname(f), esp)).split(path.sep)
+          if (r[0] !== '..' && !path.isAbsolute(r[0])) destino = r
+        }
+        if (!destino || destino[0] === propio) continue
+        const interno = destino.length > 1 && !/^index(\.server)?(\.[mc]?[jt]sx?)?$/.test(destino[1])
+        if (interno) {
+          const linea = texto.slice(0, m.index).split('\n').length
+          violaciones.push({ archivo: rel(f), linea, importa: esp, modulo: destino[0] })
+        }
+      }
+    }
+    if (json) console.log(JSON.stringify({ raiz: base, violaciones }, null, 2))
+    else if (!violaciones.length) console.log(`✓ Límites de módulos en orden (${base}).`)
+    else {
+      console.log(`✗ ${violaciones.length} importación(es) a la parte interna de otro módulo (usa su index):`)
+      for (const v of violaciones) console.log(`  ${v.archivo}:${v.linea} → ${v.importa}`)
+    }
+    process.exit(violaciones.length ? 1 : 0)
+  }
+  if (sub === 'lista' || !sub) {
+    const ts = tareas()
+    const av = new Map(avancePorModulo(ts).map(m => [m.nombre, m]))
+    for (const m of pr.modulos || []) { const a = av.get(m.nombre); console.log(`${m.nombre} · ${m.objetivo || ''}${a ? ` · ${a.hechas}/${a.total} tareas` : ''}`) }
+    if (!(pr.modulos || []).length) console.log('Sin módulos declarados. Créalos con: modulo nuevo <nombre> "objetivo"')
+    return
+  }
+  fallar('Uso: modulo nuevo <nombre> ["objetivo"] | modulo revisar [--json] | modulo lista')
+}
+
+// ---------- plan de trabajo (PLAN.md) ----------
+// Minutos de referencia por fase cuando aún no hay tiempos medidos del proyecto.
+const MIN_FASE = { 0: 10, 1: 20, 2: 15, 3: 60, 4: 25, 5: 40, 6: 0, 7: 45 }
+const MIN_OLA = 50
+function textoMin(min) { return min < 60 ? `${min} min` : `${Math.round(min / 6) / 10} h` }
+
+function generarPlan(pr) {
+  const ts = tareas()
+  const olas = [...new Set(ts.map(t => t.ola))].sort((a, b) => a - b)
+  const sig = siguientes(ts)
+  const L = []
+  L.push(`# Plan de trabajo · ${pr.nombre}`, '')
+  L.push(`Generado por \`masterplan.mjs plan\` · ${hoy()} · fase ${pr.fase} (${FASES[pr.fase]}) · rigor ${pr.rigor || 'medio'}${pr.perfil ? ` · perfil ${pr.perfil}` : ''}`, '')
+  L.push('## Objetivo')
+  const al = pr.alcance || {}
+  L.push(pr.objetivo || pr.metricaExito ? `${pr.objetivo || ''}${pr.metricaExito ? `${pr.objetivo ? ' ' : ''}Métrica de éxito: ${pr.metricaExito}.` : ''}` : '(se completa en la fase 1: problema y métrica de éxito)')
+  if (pr.audiencia) L.push(`Para: ${pr.audiencia}${pr.escala ? ` · ${pr.escala}` : ''}.`)
+  if (al.version) L.push(`Versión elegida: ${al.version}.`)
+  L.push('')
+  if (al.flujoPrincipal?.length) { L.push('## Flujo principal (prueba de punta a punta)'); al.flujoPrincipal.forEach((p, i) => L.push(`${i + 1}. ${p}`)); L.push('') }
+  if (al.noGoals?.length) { L.push('## Fuera de alcance'); al.noGoals.forEach(n => L.push(`- ${n}`)); L.push('') }
+
+  L.push('## Módulos')
+  const av = new Map(avancePorModulo(ts).map(m => [m.nombre, m]))
+  const mods = (pr.modulos || []).map(m => m.nombre)
+  for (const k of av.keys()) if (!mods.includes(k)) mods.push(k)
+  if (!mods.length) L.push('(se definen al cerrar la fase 2: un módulo por capacidad de negocio, ver masterplan:kit-modulos)')
+  else {
+    L.push('| Módulo | Para qué | Tareas | Olas |', '|---|---|---|---|')
+    for (const n of mods) {
+      const d = (pr.modulos || []).find(m => m.nombre === n), a = av.get(n)
+      L.push(`| ${n} | ${d?.objetivo || '—'} | ${a ? `${a.hechas}/${a.total}` : '—'} | ${a ? a.olas.join(', ') : '—'} |`)
+    }
+  }
+  L.push('')
+
+  L.push('## Hoja de ruta')
+  L.push('| Tramo | Fases | Estado | Tiempo |', '|---|---|---|---|')
+  let restante = 0
+  for (const tr of TRAMOS) {
+    const est = tr.fases.every(f => f < pr.fase) ? 'hecho' : tr.fases.includes(pr.fase) ? 'en curso' : 'pendiente'
+    const medido = tr.fases.map(f => pr.tiempos?.[String(f)]).filter(v => v?.inicio).reduce((s, v) => s + (new Date(v.fin || Date.now()) - new Date(v.inicio)), 0)
+    let estim = tr.fases.filter(f => f >= pr.fase).reduce((s, f) => s + (MIN_FASE[f] || 0), 0)
+    if (tr.fases.includes(6)) estim += (olas.length ? olas.filter(o => ts.some(t => t.ola === o && t.estado !== 'hecha')).length : 4) * MIN_OLA
+    if (est !== 'hecho') restante += estim
+    const tiempo = est === 'hecho' ? (medido ? duracion(medido) : '—') : `~${textoMin(estim)}${medido ? ` (lleva ${duracion(medido)})` : ''}`
+    L.push(`| ${tr.nombre} | ${tr.fases.join(', ')} | ${est} | ${tiempo} |`)
+  }
+  L.push('', `Tiempo restante estimado: ~${textoMin(restante)} de trabajo con Claude (sin contar esperas de la persona).`, '')
+
+  L.push('## Olas')
+  if (!olas.length) L.push('(salen de la fase 5: la ola 1 o 2 deja el esqueleto corriendo con las 8 bases; ninguna ola comparte archivos entre tareas)')
+  for (const o of olas) {
+    const deOla = ts.filter(t => t.ola === o)
+    const hito = deOla.find(t => t.hito)?.hito
+    L.push(`### Ola ${o}${hito ? ` · hito ${hito}` : ''} · ${deOla.filter(t => t.estado === 'hecha').length}/${deOla.length}`)
+    for (const t of deOla) L.push(`- [${t.estado === 'hecha' ? 'x' : ' '}] ${t.id} · ${t.titulo}${t.modulo ? ` · ${t.modulo}` : ''}${t.estado !== 'hecha' && t.estado !== 'pendiente' ? ` · ${t.estado}` : ''}`)
+    L.push('')
+  }
+
+  L.push('## Siguiente paso')
+  if (sig.length) L.push(`${sig.length > 1 ? `Ola ${Math.min(...sig.map(t => t.ola))} en paralelo: \`/masterplan:seguir ola\`. ` : ''}${sig.slice(0, 5).map(t => `${t.id} (${t.titulo})`).join(', ')}. Meta lista para pegar: \`masterplan.mjs goal\`.`)
+  else if (ts.length && ts.every(t => t.estado === 'hecha')) L.push('Todas las tareas están hechas: fase 7, verificar y publicar.')
+  else L.push(`Cerrar la puerta de la fase ${pr.fase} (${FASES[pr.fase]}): \`/masterplan:seguir\`.`)
+  L.push('')
+  const gate = comandosGate()
+  L.push('## Cómo se verifica')
+  L.push(gate.length ? `Gate rápido: ${gate.map(c => `\`${c}\``).join(', ')}. Cada tarea deja su evidencia en \`masterplan/evidencia/<id>.txt\`.` : 'El gate (lint, typecheck, pruebas y build) se define en la fase 5 en `masterplan/plan/gate.md`.')
+  L.push(`Límites de módulos: \`masterplan.mjs modulo revisar\`. Instrucciones a agentes: \`masterplan.mjs instruccion revisar\`.`, '')
+  return L.join('\n')
+}
+
+async function cmdExportar(args) {
+  if (!existe(path.join(PLUGIN, 'skills', 'masterplan'))) fallar('exportar se corre desde el plugin: node "${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" exportar')
+  const { exportar } = await import('./exportar.mjs')
+  const h = (args.find(a => a.startsWith('--herramientas=')) || '--herramientas=todas').split('=')[1].split(',')
+  const r = exportar({ plugin: PLUGIN, raiz: RAIZ, mp: MP, herramientas: h })
+  if (args.includes('--json')) return console.log(JSON.stringify(r, null, 2))
+  console.log(`✓ Exportado para ${h.join(', ')} (${r.creados.length} archivos). AGENTS.md: ${Math.round(r.agentsBytes / 1024)} KB.`)
+  for (const c of r.creados.filter(c => !c.includes('/skills/') || c.endsWith('masterplan/SKILL.md'))) console.log('  ' + c)
+  console.log(`  .agents/skills/: ${r.creados.filter(c => c.includes('.agents/skills/')).length} skills`)
+}
+
+function cmdPlan(args) {
+  const pr = proyecto()
+  const md = generarPlan(pr)
+  if (args.includes('--escribir')) { escribir(path.join(MP, 'PLAN.md'), md); console.log('✓ masterplan/PLAN.md actualizado') }
+  else console.log(md)
 }
 
 function siguientes(ts) {
@@ -167,10 +367,15 @@ function cmdValidar(args) {
     })
   }
 
+  // Plan de trabajo desde el inicio: existe desde que se cierra el alcance (fase 2).
+  if (pr.fase >= 3 && pr.modo !== 'brownfield' && !existe(path.join(MP, 'PLAN.md')))
+    add('MAJOR', 'masterplan/PLAN.md', 'falta el plan de trabajo: corre masterplan.mjs plan --escribir')
+  if (pr.fase >= 3 && pr.modo !== 'brownfield' && pr.alcance?.version && !(pr.modulos || []).length)
+    add('MINOR', 'masterplan/proyecto.json', 'sin "modulos": declara los módulos de negocio al cerrar la fase 2 (masterplan:kit-modulos)')
   // Tareas
   if (pr.fase >= 5 || existe(rutaTareas())) {
     if (!existe(rutaTareas())) add(pr.fase >= 6 ? 'BLOCKER' : 'MAJOR', 'masterplan/plan/tareas.json', 'no existe el plan de tareas')
-    else validarTareas(tareas(), idsSpec, add, { planeando: pr.fase === 5 && pr.modo !== 'brownfield' })
+    else validarTareas(tareas(), idsSpec, add, { planeando: pr.fase === 5 && pr.modo !== 'brownfield', modulos: (pr.modulos || []).map(m => m.nombre) })
     const gate = path.join(MP, 'plan', 'gate.md')
     if (!existe(gate)) add('MAJOR', 'masterplan/plan/gate.md', 'falta el gate global')
     else if (pr.fase === 5) {
@@ -179,6 +384,12 @@ function cmdValidar(args) {
         if (!re.test(g)) add('MAJOR', 'masterplan/plan/gate.md', `el gate no incluye ${nombre} (bases técnicas B6–B8)`)
     }
   }
+
+  // Errores conocidos del plano (PL-01…PL-08): lo que hace tropezar a un constructor sin contexto.
+  if (pr.fase >= 3) for (const x of revisarErrores({ raiz: RAIZ, mp: MP, pr, tareas: existe(rutaTareas()) ? tareas() : [] })) add(x.sev, x.donde, x.texto)
+  // Adivinanzas del constructor que todavía no se llevaron al plano
+  for (const r of registro().filter(r => !r.resuelta && r.tipo === 'adivinanza'))
+    add('MINOR', 'masterplan/plan/registro.json', `adivinanza de ${r.tarea} sin llevar al plano: ${r.texto.slice(0, 80)}`)
 
   // Variables de entorno documentadas
   if (pr.fase >= 6) for (const v of variablesSinDocumentar()) add('MAJOR', '.env.example', `variable usada pero no documentada: ${v}`)
@@ -220,6 +431,8 @@ function validarTareas(ts, idsSpec, add, opciones = {}) {
     if (t.fase_producto !== undefined && !FASES_PRODUCTO.includes(t.fase_producto)) add('MAJOR', d, `fase_producto inválida: ${t.fase_producto} (usa ${FASES_PRODUCTO.join(' | ')})`)
     if (t.hito !== undefined && !HITOS.includes(t.hito)) add('MAJOR', d, `hito inválido: ${t.hito} (usa ${HITOS.join(' | ')})`)
     for (const s of t.specs || []) if (idsSpec.size && !idsSpec.has(s)) add('MAJOR', d, `cita un requisito que no existe: ${s}`)
+    if (t.modulo !== undefined && !MODULO.test(t.modulo)) add('MAJOR', d, `modulo inválido: ${t.modulo} (kebab-case)`)
+    else if (t.modulo && opciones.modulos?.length && !opciones.modulos.includes(t.modulo)) add('MAJOR', d, `el módulo ${t.modulo} no está en proyecto.json.modulos`)
   }
   for (const t of ts) {
     for (const dep of t.depende || []) {
@@ -305,6 +518,131 @@ function cmdTarea([id, estado, ...resto0]) {
   escribirJSON(rutaTareas(), ts)
   console.log(`✓ ${id} → ${estado}`)
 }
+// ---------- versiones ----------
+async function cmdVersiones([sub, ...args]) {
+  if (sub !== 'revisar') fallar('Uso: versiones revisar [--aplicar] [--incluir-mayores] [--json]')
+  const { revisarVersiones, aplicarEnDocumentos } = await import('./versiones.mjs')
+  const pr = proyecto()
+  if (!Object.keys(pr.versiones || {}).length) fallar('proyecto.json no tiene "versiones": se llenan en la fase 3 con masterplan:investigador')
+  const filas = await revisarVersiones(pr.versiones)
+  const aplicar = args.includes('--aplicar'), mayores = args.includes('--incluir-mayores')
+  const aplicables = filas.filter(f => f.estado === 'ok' && f.actual && ['parche', 'menor'].concat(mayores ? ['mayor'] : []).includes(f.salto))
+  let tocados = []
+  if (aplicar && aplicables.length) {
+    for (const f of aplicables) pr.versiones[f.nombre] = { version: f.actual, fuente: f.fuente, verificado: hoy() }
+    guardarProyecto(pr)
+    tocados = aplicarEnDocumentos(MP, aplicables).map(rel)
+  }
+  if (filas.some(f => f.deprecado)) process.exitCode = 1
+  if (args.includes('--json')) return console.log(JSON.stringify({ filas, aplicadas: aplicar ? aplicables.map(f => f.nombre) : [], tocados }, null, 2))
+  const marca = { igual: '=', parche: 'parche', menor: 'menor', mayor: 'MAYOR (rompe)', desconocido: '?' }
+  for (const f of filas) {
+    if (f.estado !== 'ok') { console.log(`?  ${f.nombre.padEnd(28)} ${f.plano}  sin verificar (${f.nota})`); continue }
+    console.log(`${f.salto === 'mayor' ? '!' : f.salto === 'igual' ? '✓' : '↑'}  ${f.nombre.padEnd(28)} ${String(f.plano).padEnd(10)} → ${String(f.actual).padEnd(10)} ${marca[f.salto]}${f.deprecado ? `  DEPRECADO: ${f.deprecado}` : ''}`)
+  }
+  const n = k => filas.filter(f => f.salto === k).length
+  console.log(`\n${n('igual')} al día · ${n('parche') + n('menor')} sin romper · ${n('mayor')} mayores · ${filas.filter(f => f.estado !== 'ok').length} sin verificar`)
+  if (n('mayor')) console.log('Las mayores rompen: revisa sus notas de versión y qué tareas del plano tocan ese paquete antes de usar --incluir-mayores.')
+  if (aplicar) console.log(aplicables.length ? `✓ aplicadas ${aplicables.length} en proyecto.json${tocados.length ? ` y en ${tocados.join(', ')}` : ''}` : 'Nada que aplicar.')
+  else if (aplicables.length) console.log('Para escribirlas en el plano: versiones revisar --aplicar')
+}
+
+// ---------- plano autosuficiente ----------
+async function cmdPlano(args) {
+  const { generarPlano, COPIAR } = await import('./plano.mjs')
+  const pr = proyecto()
+  const gate = existe(path.join(MP, 'plan', 'gate.md')) ? leer(path.join(MP, 'plan', 'gate.md')) : null
+  const r = generarPlano({ mp: MP, pr, tareas: existe(rutaTareas()) ? tareas() : [], gate, fecha: hoy() })
+  if (r.faltan) fallar(`El plano no se entrega con huecos. Falta: ${r.faltan.join(', ')}`)
+  if (!args.includes('--escribir')) {
+    console.log(r.plano)
+    return console.log('\n(vista previa: con --escribir se guarda el paquete en masterplan/plano/)')
+  }
+  const dir = path.join(MP, 'plano')
+  escribir(path.join(dir, 'PLANO.md'), r.plano)
+  escribir(path.join(dir, 'PROMPTS.md'), r.prompts)
+  escribir(path.join(dir, 'tareas.json'), r.tareas)
+  escribir(path.join(dir, 'copiar.mjs'), COPIAR)
+  const proy = path.join(dir, 'proyecto')
+  escribir(path.join(proy, 'AGENTS.md'), r.agents)
+  escribir(path.join(proy, 'CLAUDE.md'), '@AGENTS.md\n')
+  escribir(path.join(proy, 'GEMINI.md'), '@AGENTS.md\n')
+  const bin = path.join(proy, 'masterplan', 'bin')
+  for (const f of ARCHIVOS_CLI) fs.copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), f), path.join((fs.mkdirSync(bin, { recursive: true }), bin), f))
+  const lineas = r.plano.split('\n').length
+  console.log(`✓ plano en masterplan/plano/ · PLANO.md (${lineas} líneas) · PROMPTS.md · tareas.json · proyecto/ · copiar.mjs`)
+  console.log('Siguiente: abre una sesión nueva en esta carpeta (en cualquier IA) y pega el prompt 1 de PROMPTS.md.')
+}
+
+// ---------- salida esperada ----------
+// Verifica que un comando termina con un código exacto, sin shell: igual en bash, zsh y PowerShell,
+// y sin comillas ni operadores que los controles de permisos de las IA no saben revisar.
+function cmdSalida(args) {
+  const i = args.indexOf('--')
+  const n = Number(args[0])
+  if (!Number.isInteger(n) || i !== 1 || i === args.length - 1) fallar('Uso: salida <código> -- <comando> [argumentos]')
+  const [cmd, ...resto] = args.slice(i + 1)
+  const r = spawnSync(cmd === 'node' ? process.execPath : cmd, resto, { stdio: 'inherit', shell: false })
+  if (r.error) fallar(`no se pudo correr ${cmd}: ${r.error.message}`)
+  if (r.status === n) return console.log(`✓ salió ${n}, como se esperaba`)
+  fallar(`salió ${r.status}; se esperaba ${n}`)
+}
+
+// ---------- cierre en copia limpia ----------
+// Clona el repositorio a una carpeta temporal y corre ahí el gate rápido: lo que pasa aquí y falla en
+// la máquina de otra persona (archivos sin commit, saltos de línea, rutas absolutas) sale ahora.
+function cmdCierre(args) {
+  const cmds = comandosGate()
+  if (!cmds.length) fallar('No hay comandos en la sección "Gate rápido" de masterplan/plan/gate.md')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cierre-'))
+  const destino = path.join(tmp, 'copia')
+  const cl = spawnSync('git', ['clone', '-q', RAIZ, destino], { encoding: 'utf8' })
+  if (cl.status !== 0) fallar(`no se pudo clonar: ${(cl.stderr || '').trim()}`)
+  const resultados = []
+  for (const c of cmds) {
+    const r = spawnSync(c, { cwd: destino, shell: true, encoding: 'utf8' })
+    resultados.push({ comando: c, exit: r.status, salida: ((r.stdout || '') + (r.stderr || '')).trim().split(/\r?\n/).slice(-8).join('\n') })
+    if (!args.includes('--json')) console.log(`${r.status === 0 ? '✓' : '✗'} ${c} → exit ${r.status}`)
+  }
+  const ok = resultados.every(r => r.exit === 0)
+  if (!args.includes('--conservar')) fs.rmSync(tmp, { recursive: true, force: true })
+  if (args.includes('--json')) console.log(JSON.stringify({ ok, resultados }, null, 2))
+  else console.log(ok ? '✓ el gate pasa en una copia limpia' : '✗ el gate falla en una copia limpia: algo depende de esta carpeta')
+  process.exitCode = ok ? 0 : 1
+}
+
+// ---------- registro del constructor literal ----------
+// Cada vez que el constructor se sale del plano (desviación) o rellena algo que el plano no dice
+// (adivinanza), queda aquí. Esos números miden el plano, no el código: cada uno se arregla en el plano.
+const TIPOS_REGISTRO = ['desviacion', 'adivinanza']
+const rutaRegistro = () => path.join(MP, 'plan', 'registro.json')
+function registro() { const r = existe(rutaRegistro()) ? leerJSON(rutaRegistro()) : []; return Array.isArray(r) ? r : [] }
+function cmdRegistro([a, b, ...resto]) {
+  const reg = registro()
+  if (a === 'resolver') {
+    const n = Number(b)
+    if (!Number.isInteger(n) || !reg[n - 1]) fallar('Uso: registro resolver <n> "cómo se corrigió el plano"')
+    reg[n - 1].resuelta = resto.join(' ') || 'corregido en el plano'
+    escribirJSON(rutaRegistro(), reg)
+    return console.log(`✓ registro ${n} resuelto`)
+  }
+  if (a && a !== 'resumen' && !a.startsWith('--')) {
+    if (!/^T\d{2,3}$/.test(a)) fallar('Uso: registro <id> desviacion|adivinanza "qué pasó"')
+    if (!TIPOS_REGISTRO.includes(b)) fallar(`Tipo inválido. Usa: ${TIPOS_REGISTRO.join(' | ')}`)
+    const texto = resto.join(' ').trim()
+    if (!texto) fallar('Falta el texto: qué decía el plano y qué hiciste')
+    reg.push({ tarea: a, tipo: b, texto, fecha: ahora(), resuelta: false })
+    escribirJSON(rutaRegistro(), reg)
+    return console.log(`✓ ${b} de ${a} anotada (#${reg.length}). Llévala al plano: masterplan.mjs cambio nuevo "…" o corrige el documento`)
+  }
+  const n = t => reg.filter(r => r.tipo === t).length
+  const res = { desviaciones: n('desviacion'), adivinanzas: n('adivinanza'), abiertas: reg.filter(r => !r.resuelta).length, porTarea: {} }
+  for (const r of reg) (res.porTarea[r.tarea] ??= { desviaciones: 0, adivinanzas: 0 })[r.tipo === 'desviacion' ? 'desviaciones' : 'adivinanzas']++
+  if ([a, b].includes('--json')) return console.log(JSON.stringify({ ...res, registro: reg }, null, 2))
+  if (!reg.length) return console.log('✓ 0 desviaciones · 0 adivinanzas: el plano se sostuvo solo')
+  console.log(`${res.desviaciones} desviaciones · ${res.adivinanzas} adivinanzas · ${res.abiertas} sin llevar al plano`)
+  reg.forEach((r, i) => console.log(`#${i + 1} ${r.tarea} ${r.tipo.padEnd(10)} ${r.resuelta ? '✓' : '·'} ${r.texto}`))
+}
 function cmdSiguiente() {
   const sig = siguientes(tareas())
   if (!sig.length) return console.log('No hay tareas disponibles (todas hechas, en curso o esperando dependencias).')
@@ -350,32 +688,121 @@ function briefTarea(t, pr, ola) {
   const worktree = path.join(path.dirname(RAIZ), `${nombre}-${rama}`)
   const specs = (t.specs || []).map(textoSpec).join('\n\n') || '(la tarea no cita specs)'
   const kit = extractoKit(t.kit)
+  const lista = xs => (xs || []).map(x => `- ${x}`).join('\n')
   const md = `# Brief · ${t.id} · ${t.titulo}
 
-Eres el constructor de UNA tarea de Masterplan, en tu propia sesión. Trabaja solo aquí.
+Eres el constructor de una sola tarea de Masterplan, en tu propia sesión. Esta instrucción sigue el contrato de masterplan:arquitecto-prompts: todo lo que necesitas está aquí.
 
+## Objetivo
+${t.hacer || t.titulo}
+
+Queda terminada cuando se cumple cada criterio:
+${lista(t.criterios) || '- (la tarea no trae criterios: repórtalo como duda)'}
+
+## Contexto
 - Proyecto (principal): ${RAIZ}
 - Tu worktree: ${worktree}   (rama ${rama})
 - Perfil: ${pr.perfil || '(ver proyecto.json)'} · rigor: ${pr.rigor || 'medio'} · ola ${ola}
 - Kit: ${t.kit || '(ninguno)'}${t.kit ? (kit ? ' (lo que aplica ya está abajo; no abras el kit)' : ' (lee su construccion.md)') : ''}
 - Antes de empezar: si tu sesión ya arrancó en un worktree propio, úsalo y pásate a la rama ${rama} (\`git switch -c ${rama}\`). Solo si estás en el directorio principal, crea uno: \`git worktree add "${worktree}" -b ${rama}\`. De su \`CLAUDE.md\` lee solo comandos y convenciones.
 
-## Tarea
+Tarea completa:
 \`\`\`json
 ${JSON.stringify(t, null, 2)}
 \`\`\`
 
-## Specs citadas
+Specs citadas:
+
 ${specs}
 ${kit ? `\n## Del kit ${t.kit}\n${kit}\n` : ''}
-## Cierre
-1. Test primero cuando se pueda; implementa solo lo que pide \`hacer\`, solo en \`archivos\`.
-2. Corre cada comando de \`verificar\`. Guarda la salida real en \`masterplan/evidencia/${t.id}.txt\` (un solo archivo).
-3. Haz commit solo en la rama ${rama}: \`${t.id}: <qué>\`. No toques la rama principal ni pongas el tag; lo hace el conductor al integrar.
-4. Si necesitas un archivo fuera de \`archivos\`, detente y repórtalo. Tres intentos fallidos → reporta "bloqueada" con el motivo.
-5. Tu último mensaje: criterios cumplidos, salida de verificación (exit), rama y commit, dudas. Avisa al conductor por el buzón (\`mcp__masterplan__enviar\` o \`masterplan.mjs buzon enviar\`).
+## Entregable
+- El código y su prueba, solo en estos archivos:
+${lista(t.archivos) || '- (la tarea no lista archivos: repórtalo como duda)'}
+- La salida real de la verificación en \`masterplan/evidencia/${t.id}.txt\` (un solo archivo).
+- Un commit solo en la rama ${rama}: \`${t.id}: <qué>\`. La rama principal y el tag los toca el conductor al integrar.
+- Tu último mensaje: criterios cumplidos, salida de verificación con su código de salida, rama y commit, dudas. Avisa al conductor por el buzón (\`mcp__masterplan__enviar\` o \`masterplan.mjs buzon enviar\`).
+
+## Límites
+- Test primero cuando se pueda; implementa solo lo que pide \`hacer\`, sin mejoras de paso.
+- Escribe solo en los archivos listados. Si necesitas otro, detente y repórtalo.
+- Usa las versiones de \`proyecto.json.versiones\`; un paquete que no esté se reporta, no se instala.
+- Secretos, producción, cobros y mensajes a terceros quedan para la persona.
+
+## Verificación
+Corre en orden y todos deben salir con 0:
+${(t.verificar || []).map(c => `- \`${c}\``).join('\n') || '- (la tarea no trae comandos: repórtalo como duda)'}
+
+## Si no sabes
+Si un criterio es ambiguo, una spec contradice a otra o falta un archivo, no lo adivines: escríbelo como duda en tu último mensaje. Tras tres intentos fallidos, reporta la tarea como "bloqueada" con el motivo (\`masterplan.mjs tarea ${t.id} bloqueada "<motivo>"\`).
 `
   return { id: t.id, titulo: t.titulo, rama, worktree, md }
+}
+
+// ---------- contrato de instrucciones: brief suelto, /goal de ola y revisión ----------
+// contrato.mjs se carga solo aquí: el CLI se copia suelto a masterplan/bin/ de cada proyecto (fase 5).
+const contrato = () => import('./contrato.mjs')
+
+async function cmdBrief([id, ...args]) {
+  if (!id) fallar('Uso: brief <id-tarea> [--json]')
+  const pr = proyecto()
+  const t = tareas().find(x => x.id === id)
+  if (!t) fallar(`No existe la tarea ${id} en masterplan/plan/tareas.json`)
+  const b = briefTarea(t, pr, t.ola)
+  const r = (await contrato()).revisar(b.md)
+  if (args.includes('--json')) return console.log(JSON.stringify({ ...b, revision: r }, null, 2))
+  console.log(b.md)
+}
+
+const CMD_GATE = /^(npm|pnpm|yarn|bun|npx|bunx|node|deno|tsc|vitest|jest|pytest|uv|python3?|make|cargo|go|supabase|playwright|eslint|biome|ruff|mypy|pyright)\b/
+function comandosGate() {
+  const g = path.join(MP, 'plan', 'gate.md')
+  if (!existe(g)) return []
+  const txt = leer(g)
+  const rapido = seccionMd(g, 'Gate rápido') || seccionMd(g, 'Gate rapido')
+  const fuente = rapido || txt
+  const cmds = [...fuente.matchAll(/`([^`\n]+)`/g)].map(m => m[1].trim()).filter(c => CMD_GATE.test(c))
+  return [...new Set(cmds)].slice(0, 8)
+}
+
+async function cmdGoal(args) {
+  const { GOAL_MAX } = await contrato()
+  proyecto()
+  const ts = tareas()
+  if (!ts.length) fallar('No hay plan de tareas (masterplan/plan/tareas.json).')
+  const num = args.find(a => /^\d+$/.test(a))
+  const pendientes = ts.filter(t => t.estado !== 'hecha')
+  const ola = num ? Number(num) : (pendientes.length ? Math.min(...pendientes.map(t => t.ola)) : Math.max(...ts.map(t => t.ola)))
+  const deOla = ts.filter(t => t.ola === ola)
+  if (!deOla.length) fallar(`No hay tareas en la ola ${ola}.`)
+  const turnos = Number((args.find(a => a.startsWith('--turnos=')) || '').split('=')[1]) || Math.max(20, deOla.length * 8)
+  const gate = comandosGate()
+  const cmdGate = gate.length ? gate.map(c => `\`${c}\``).join(', ') : 'los comandos del gate rápido de `masterplan/plan/gate.md`'
+  const goal = `Ola ${ola} de Masterplan integrada en la rama principal: las tareas ${deOla.map(t => t.id).join(', ')} quedan en estado "hecha" y su tag mp-<id> existe. Demuéstralo en la conversación con la evidencia del gate en \`masterplan/evidencia/ola-${ola}.gate.txt\` (con la línea "exit 0"), la salida de \`node "\${CLAUDE_PLUGIN_ROOT}/scripts/masterplan.mjs" estado\` y con ${cmdGate} saliendo con código 0, mostrados después de la última integración. Restricciones: sigue fases/6-construir.md; no publiques a producción, no cobres, no envíes mensajes a terceros ni borres datos. Si una tarea queda "bloqueada" o algo requiere a la persona, detente y dilo. O detente después de ${turnos} turnos.`
+  if (goal.length > GOAL_MAX) fallar(`El goal mide ${goal.length} caracteres (máx. ${GOAL_MAX}).`)
+  const gitDir = (() => { const g = path.join(RAIZ, '.git'); try { if (fs.statSync(g).isDirectory()) return g; const m = leer(g).match(/^gitdir:\s*(.+)$/m); return m ? path.resolve(RAIZ, m[1].trim()) : null } catch { return null } })()
+  const rutaMeta = gitDir ? path.join(gitDir, 'masterplan-meta.json') : null
+  if ((args.includes('--activar') || args.includes('--desactivar')) && !rutaMeta) fallar('La meta de ola necesita un repositorio git (se guarda en .git/masterplan-meta.json).')
+  if (args.includes('--desactivar')) {
+    const m = rutaMeta && existe(rutaMeta) ? leerJSON(rutaMeta) : null
+    if (m?.activa) { m.activa = false; m.cerrada = ahora(); m.motivo = 'desactivada a mano'; escribirJSON(rutaMeta, m) }
+    return console.log('✓ meta desactivada')
+  }
+  if (args.includes('--activar')) {
+    escribirJSON(rutaMeta, { activa: true, ola, tareas: deOla.map(t => t.id), turnos: 0, turnos_max: Math.min(turnos, 50), creada: ahora() })
+    console.log(`✓ meta activa: la sesión sigue hasta que la ola ${ola} esté en "hecha" y masterplan/evidencia/ola-${ola}.gate.txt diga "exit 0" (tope ${turnos} turnos).`)
+  }
+  if (args.includes('--json')) return console.log(JSON.stringify({ ola, tareas: deOla.map(t => t.id), gate, turnos, goal: `/goal ${goal}` }, null, 2))
+  console.log(`/goal ${goal}`)
+}
+
+async function cmdInstruccion([sub, archivo, ...args]) {
+  if (sub !== 'revisar') fallar('Uso: instruccion revisar <archivo|-> [--json]')
+  const { revisar, resumenRevision } = await contrato()
+  const texto = !archivo || archivo === '-' ? fs.readFileSync(0, 'utf8') : leer(archivo)
+  const r = revisar(texto)
+  if ([archivo, ...args].includes('--json')) console.log(JSON.stringify(r, null, 2))
+  else console.log(r.ok && !r.avisos.length ? '✓ La instrucción cumple el contrato.' : (r.ok ? '✓ Cumple el contrato, con avisos:\n' : '✗ No cumple el contrato:\n') + resumenRevision(r))
+  process.exit(r.ok ? 0 : 1)
 }
 
 // Misma tabla que fases/6-construir.md › Rigor.
@@ -959,7 +1386,7 @@ const SIEMPRE_HUMANO = 'publicar a producción, cobrar, enviar mensajes, borrar 
 
 function decisionAuto(pr) {
   const parar = (motivo, quien = 'persona') => ({ accion: 'parar', motivo, quien })
-  if ((pr.autonomia || 'guiada') !== 'continua') return parar('autonomía guiada: la persona decide cuándo seguir (actívala con /masterplan:auto)')
+  if ((pr.autonomia || 'guiada') !== 'continua') return parar('autonomía guiada: la persona decide cuándo seguir (actívala con /masterplan:seguir auto)')
   if (pr.fase < 5) return parar(`la fase ${pr.fase} (${FASES[pr.fase]}) es una conversación con la persona: hay respuestas que solo ella tiene`)
   if (pr.fase >= 7) return parar(`la fase ${pr.fase} termina en publicar o mantener producción: hace falta tu confirmación (${SIEMPRE_HUMANO})`)
   const pend = (pr.pendientes_humanos || []).filter(Boolean)
@@ -1023,10 +1450,25 @@ const AYUDA = `Masterplan · comandos (desde la raíz de tu proyecto)
   tarea <id> <estado> [motivo]   pendiente | en-curso | hecha | bloqueada  (en-curso acepta --sesion=<id>)
   auto [--json] [--registrar]   ¿seguir solo en una sesión nueva? (CONTINUAR/PARAR con el motivo); auto activar|desactivar|pendiente "…"|resuelto
   ola [n] [--escribir] [--json]  tareas libres de la ola para lanzar en paralelo, una sesión por tarea, con sus briefs
+  exportar [--herramientas=todas|codex,gemini,antigravity,grok,cursor,hermes]   AGENTS.md, GEMINI.md, .agents/skills y el CLI para seguir sin Claude Code
+  plan [--escribir]              plan de trabajo (objetivo, módulos, hoja de ruta, olas, siguiente paso) en masterplan/PLAN.md
+  modulo nuevo <nombre> ["…"]   crea src/modules/<nombre> con su index (contrato), ui/, logica/, datos/ y su prueba
+  modulo revisar [--json]        sale 1 si un archivo importa la parte interna de otro módulo
+  modulo lista                   módulos declarados y su avance
+  brief <id> [--json]            instrucción de una tarea con el contrato (objetivo, contexto, entregable, límites, verificación, si no sabes)
+  goal [n] [--turnos=N] [--json] condición /goal de la ola n, comprobable con salidas y con límite de turnos
+  goal [n] --activar|--desactivar  meta de ola con el hook Stop: la sesión no para hasta que la ola cumpla
+  instruccion revisar <archivo|-> [--json]   revisa que una instrucción cumpla el contrato (sale 1 si no)
   pgtap-resumen <archivo|->      lista los asertos que fallan en una salida TAP/pgTAP
   auditoria fusionar|comparar    une hallazgos y calcula las tres notas / compara las 2 últimas
   fase [n]                       muestra la fase o pasa a la fase n (anota cuánto tomó la anterior)
   reglas [--json]                reglas que valen en todo el plugin: siempre humano, rigor, tramos, preguntas
+  plano [--escribir]             plano autosuficiente en masterplan/plano/ (PLANO.md, PROMPTS.md, tareas, copiar.mjs) para construir en cualquier IA
+  cierre [--json] [--conservar]  clona el repo a una carpeta temporal y corre ahí el gate rápido
+  salida <código> -- <comando>   sale 0 si el comando termina con ese código (para probar errores sin shell; igual en Windows)
+  registro <id> desviacion|adivinanza "…"   anota cuando el constructor se sale del plano o rellena algo que el plano no dice
+  registro [--json] | registro resolver <n> "…"   cuenta de desviaciones y adivinanzas; marcar una como llevada al plano
+  versiones revisar [--aplicar] [--incluir-mayores] [--json]   vuelve a consultar npm/PyPI/crates y dice qué cambió y qué rompe
   deriva                         specs sin prueba, tablas sin RLS, variables sin documentar
   cambio nuevo "<qué>" [--tamano=pequeno|mediano|grande]   abre un cambio (delta) sobre las specs vivas
   cambio archivar <carpeta>      aplica el delta a specs/ y lo archiva
@@ -1046,7 +1488,18 @@ try {
     case 'cambio': cmdCambio(args); break
     case 'relevo': cmdRelevo(args); break
     case 'ola': cmdOla(args); break
+    case 'brief': await cmdBrief(args); break
+    case 'plan': cmdPlan(args); break
+    case 'exportar': await cmdExportar(args); break
+    case 'modulo': cmdModulo(args); break
+    case 'goal': await cmdGoal(args); break
+    case 'instruccion': await cmdInstruccion(args); break
     case 'reglas': cmdReglas(args); break
+    case 'registro': cmdRegistro(args); break
+    case 'salida': cmdSalida(args); break
+    case 'cierre': cmdCierre(args); break
+    case 'versiones': await cmdVersiones(args); break
+    case 'plano': await cmdPlano(args); break
     case 'fase': cmdFase(args); break
     case 'auto': cmdAuto(args); break
     case 'pgtap-resumen': cmdPgtap(args); break

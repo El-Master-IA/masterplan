@@ -1,0 +1,87 @@
+[
+  {
+    "id": "T01",
+    "titulo": "Base del proyecto",
+    "ola": 1,
+    "depende": [],
+    "hito": "esqueleto",
+    "modulo": "conteo",
+    "archivos": [
+      ".gitignore",
+      ".gitattributes",
+      "package.json",
+      "src/modules/conteo/index.mjs",
+      "src/modules/conteo/conteo.test.mjs"
+    ],
+    "hacer": "Crea .gitignore con node_modules/, .gitattributes con la línea \"* text=auto eol=lf\", package.json con \"type\": \"module\" y el script \"test\": \"node --test\", y un módulo conteo cuyo index.mjs exporta contar(texto) que por ahora devuelve { palabras: 0, lineas: 0, caracteres: 0 }, con una prueba de CON-002.",
+    "specs": [
+      "CON-002"
+    ],
+    "criterios": [
+      "CUANDO se corre node --test EL SISTEMA DEBE pasar la prueba del texto vacío",
+      "CUANDO se importa src/modules/conteo/index.mjs EL SISTEMA DEBE exponer la función contar"
+    ],
+    "verificar": [
+      "node --test",
+      "node -e \"import('./src/modules/conteo/index.mjs').then(m => { if (typeof m.contar !== 'function') process.exit(1) })\""
+    ],
+    "checkpoint": "git add -A && git commit -m \"T01: base del proyecto\" && git tag mp-T01",
+    "estado": "pendiente"
+  },
+  {
+    "id": "T02",
+    "titulo": "Contar palabras, líneas y caracteres",
+    "ola": 2,
+    "depende": [
+      "T01"
+    ],
+    "hito": "visible",
+    "modulo": "conteo",
+    "archivos": [
+      "src/modules/conteo/index.mjs",
+      "src/modules/conteo/conteo.test.mjs"
+    ],
+    "hacer": "Implementa contar(texto): palabras = trozos separados por espacios en blanco (sin vacíos); lineas = cantidad de líneas, separadas por el carácter de salto de línea LF (un CRLF cuenta como un salto; un CR suelto no separa), 0 si el texto está vacío y una línea final sin salto también cuenta; caracteres = texto.length. Agrega la prueba de CON-001 (el texto es hola mundo, un salto LF y adiós).",
+    "specs": [
+      "CON-001",
+      "CON-002"
+    ],
+    "criterios": [
+      "CUANDO el texto es \"hola mundo\", un salto LF y \"adiós\" EL SISTEMA DEBE devolver 3 palabras, 2 líneas y 16 caracteres",
+      "CUANDO el texto está vacío EL SISTEMA DEBE devolver las tres cuentas en 0"
+    ],
+    "verificar": [
+      "node --test"
+    ],
+    "checkpoint": "git add -A && git commit -m \"T02: contar\" && git tag mp-T02",
+    "estado": "pendiente"
+  },
+  {
+    "id": "T03",
+    "titulo": "Programa de terminal",
+    "ola": 3,
+    "depende": [
+      "T02"
+    ],
+    "modulo": "conteo",
+    "archivos": [
+      "bin/contador.mjs",
+      "src/modules/conteo/cli.test.mjs"
+    ],
+    "hacer": "Crea bin/contador.mjs: lee el archivo del primer argumento (utf8), imprime JSON.stringify(contar(texto)) y sale 0. Sin argumento: stderr \"contador: falta el archivo\" y sale 2. Archivo inexistente (ENOENT): stderr \"contador: no existe <ruta>\" y sale 3. Otros errores de lectura se dejan propagar (Non-Goal). Prueba los tres casos en cli.test.mjs con child_process.spawnSync; el caso exitoso usa un archivo temporal (fs.mkdtempSync en os.tmpdir()) con el texto hola mundo, un salto LF y adiós, y espera {\"palabras\":3,\"lineas\":2,\"caracteres\":16}.",
+    "specs": [
+      "CON-003"
+    ],
+    "criterios": [
+      "CUANDO se corre con un archivo que existe EL SISTEMA DEBE imprimir el JSON con las tres cuentas y salir 0",
+      "CUANDO el archivo no existe EL SISTEMA DEBE escribir en stderr un mensaje que empieza con contador: y salir con código 3"
+    ],
+    "verificar": [
+      "node --test",
+      "node bin/contador.mjs masterplan/datos.md",
+      "node masterplan/bin/masterplan.mjs salida 3 -- node bin/contador.mjs no-existe.txt"
+    ],
+    "checkpoint": "git add -A && git commit -m \"T03: programa de terminal\" && git tag mp-T03",
+    "estado": "pendiente"
+  }
+]
