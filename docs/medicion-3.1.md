@@ -28,6 +28,8 @@ ciclo siguiente se corrió con plano y constructor nuevos.
 | 2 | 2 de 3 | 0 | 1 | 0,24 USD · 49 s | Un comando compuesto con comillas tampoco pasa los controles de permisos, y en PowerShell no correría → **`masterplan.mjs salida <código> -- <comando>`**, sin shell, igual en cualquier sistema. El plano no decía qué cuenta como salto de línea → se precisó (LF; CRLF cuenta como uno). |
 | 3 | **3 de 3** | 1 | **0** | 0,31 USD · 64 s | Gate en copia limpia: pasa. La desviación: para el cierre había que entrar a otra carpeta → **`masterplan.mjs cierre`** clona y corre el gate sin cambiar de carpeta. Al clonar en Windows los saltos de línea cambian y con ellos el conteo de caracteres → **PL-10** (`.gitattributes`). Unos `\n` del ejemplo se volvían saltos reales en el plano → el ejemplo ya no usa escapes. |
 
+| 4 | **3 de 3** | **0** | **0** | 0,25 USD · 48 s | Nada que corregir: todas las verificaciones salieron 0 y `cierre` pasó en una copia limpia. El plano se sostuvo solo. |
+
 ## Lectura
 
 - El ciclo 1 pasó por el mismo camino que cualquier plano escrito "a mano": cada archivo se veía
