@@ -115,3 +115,25 @@ No arregles nada todavía. Si el plano está mal, el arreglo va en el plano.
 ```text
 Exporta Masterplan para que este proyecto se pueda seguir en Codex, Antigravity, Gemini CLI, Grok y Hermes: corre masterplan.mjs exportar y dime qué archivos quedaron y qué tengo que hacer en cada herramienta.
 ```
+
+## 8. Usar Masterplan desde Grok (Grok Build)
+
+Grok Build lee los plugins, skills, agentes y hooks de Claude Code sin configuración: si ya tienes
+Masterplan instalado en Claude Code, Grok lo ve. Si no, este prompt lo instala solo para Grok. Pégalo
+en Grok Build (terminal o Agents Window), abierto en la carpeta de tu proyecto:
+
+```text
+Quiero usar Masterplan en este proyecto. Es un plugin compatible con Claude Code que me entrevista, diseña el plano completo de mi app (arquitectura, datos, seguridad, plan por módulos) y lo construye tarea por tarea con pruebas. Hazlo un paso a la vez y explícame en frases cortas qué haces.
+
+1. Revisa si ya tienes cargado el plugin masterplan (abre /plugins o lista tus skills). Si aparece, salta al paso 4.
+2. Si no está, clónalo: git clone https://github.com/El-Master-IA/masterplan ~/.grok/plugins/masterplan
+3. Recarga los plugins (o reinicia Grok) y confirma que ves la skill masterplan y los agentes masterplan:*.
+4. Cuando las instrucciones del plugin digan ${CLAUDE_PLUGIN_ROOT}, usa la carpeta donde está instalado (por ejemplo ~/.grok/plugins/masterplan). El CLI se corre así: node <esa carpeta>/scripts/masterplan.mjs <comando>.
+5. Lee <esa carpeta>/commands/empezar.md y síguelo con esta idea: <cuenta tu idea en una o dos frases>.
+
+Reglas: una pregunta por mensaje, recomiéndame una opción, no escribas código hasta que el plano pase sus puertas y yo diga que sí, y nunca me pidas llaves ni contraseñas por el chat.
+```
+
+Para seguir otro día en Grok: "Lee AGENTS.md y masterplan/PLAN.md, dime en qué fase vamos y sigue con
+<carpeta del plugin>/commands/seguir.md". Si el proyecto ya tiene `masterplan/plano/`, basta el prompt 3
+de esta guía (construir desde el plano), igual que en cualquier otra IA.
